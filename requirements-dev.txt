@@ -1,0 +1,9 @@
+-r requirements.txt
+
+# Local development, ETL (SQLite), plotting, notebooks, and testing
+sqlalchemy==2.1.9
+matplotlib==3.11.2
+pytest==9.2.0
+httpx==0.29.0
+uvicorn==0.55.0
+nbformat==5.11.1

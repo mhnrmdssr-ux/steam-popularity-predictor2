@@ -1,0 +1,13 @@
+{
+    "functions": {
+        "api/index.py": {
+            "includeFiles": "{models,src,public}/**"
+        }
+    },
+    "rewrites": [
+        {
+            "source": "/(.*)",
+            "destination": "/api/index"
+        }
+    ]
+}
