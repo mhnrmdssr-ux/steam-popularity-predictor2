@@ -1,0 +1,4 @@
+tier,count,percentage,cutoff
+Low,1339,66.95,"0 to 20,000 owners (owners_min < 20,000)"
+Medium,376,18.8,"20,000 to 100,000 owners (20,000 <= owners_min < 100,000)"
+High,285,14.25,"100,000+ owners (owners_min >= 100,000)"

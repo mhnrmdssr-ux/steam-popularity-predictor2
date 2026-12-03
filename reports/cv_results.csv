@@ -1,0 +1,4 @@
+model,cv_macro_f1_mean,cv_macro_f1_std,cv_macro_f1_formatted,search_time_sec,best_params
+HistGradientBoostingClassifier,0.6148,0.0103,0.6148 +/- 0.0103,184.65,"{""classifier__min_samples_leaf"": 20, ""classifier__max_iter"": 150, ""classifier__max_features"": 0.8, ""classifier__max_depth"": null, ""classifier__learning_rate"": 0.1, ""classifier__l2_regularization"": 5.0}"
+LogisticRegression,0.6028,0.0362,0.6028 +/- 0.0362,65.09,"{""classifier__C"": 0.5, ""classifier__l1_ratio"": 1.0}"
+RandomForestClassifier,0.6015,0.0386,0.6015 +/- 0.0386,115.36,"{""classifier__n_estimators"": 100, ""classifier__min_samples_leaf"": 2, ""classifier__max_features"": 0.5, ""classifier__max_depth"": 16}"

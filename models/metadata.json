@@ -1,0 +1,162 @@
+{
+  "project": "steam-popularity-predictor2",
+  "best_model": "HistGradientBoostingClassifier",
+  "best_params": {
+    "classifier__min_samples_leaf": 20,
+    "classifier__max_iter": 150,
+    "classifier__max_features": 0.8,
+    "classifier__max_depth": null,
+    "classifier__learning_rate": 0.1,
+    "classifier__l2_regularization": 5.0
+  },
+  "sample_size": 2000,
+  "random_state": 42,
+  "class_labels": [
+    "Low",
+    "Medium",
+    "High"
+  ],
+  "tier_cutoffs": {
+    "Low": "0 to 20,000 owners (owners_min < 20,000)",
+    "Medium": "20,000 to 100,000 owners (20,000 <= owners_min < 100,000)",
+    "High": "100,000+ owners (owners_min >= 100,000)"
+  },
+  "categories": [
+    "Single-player",
+    "Steam Achievements",
+    "Steam Trading Cards",
+    "Steam Cloud",
+    "Full controller support",
+    "Partial Controller Support",
+    "Multi-player",
+    "Steam Leaderboards",
+    "Online Multi-Player",
+    "Shared/Split Screen",
+    "Co-op",
+    "Stats"
+  ],
+  "genres": [
+    "Action",
+    "Adventure",
+    "Casual",
+    "Early Access",
+    "Free to Play",
+    "Gore",
+    "Indie",
+    "Massively Multiplayer",
+    "RPG",
+    "Racing",
+    "Simulation",
+    "Sports",
+    "Strategy",
+    "Violent"
+  ],
+  "feature_names": [
+    "num__price",
+    "num__release_year",
+    "num__release_month",
+    "num__achievements",
+    "num__required_age",
+    "num__number_of_genres",
+    "num__number_of_categories",
+    "cat_bin__is_free_0",
+    "cat_bin__is_free_1",
+    "cat_bin__english_0",
+    "cat_bin__english_1",
+    "cat_bin__platform_windows_1",
+    "cat_bin__platform_mac_0",
+    "cat_bin__platform_mac_1",
+    "cat_bin__platform_linux_0",
+    "cat_bin__platform_linux_1",
+    "cat_bin__cat_single_player_0",
+    "cat_bin__cat_single_player_1",
+    "cat_bin__cat_steam_achievements_0",
+    "cat_bin__cat_steam_achievements_1",
+    "cat_bin__cat_steam_trading_cards_0",
+    "cat_bin__cat_steam_trading_cards_1",
+    "cat_bin__cat_steam_cloud_0",
+    "cat_bin__cat_steam_cloud_1",
+    "cat_bin__cat_full_controller_support_0",
+    "cat_bin__cat_full_controller_support_1",
+    "cat_bin__cat_partial_controller_support_0",
+    "cat_bin__cat_partial_controller_support_1",
+    "cat_bin__cat_multi_player_0",
+    "cat_bin__cat_multi_player_1",
+    "cat_bin__cat_steam_leaderboards_0",
+    "cat_bin__cat_steam_leaderboards_1",
+    "cat_bin__cat_online_multi_player_0",
+    "cat_bin__cat_online_multi_player_1",
+    "cat_bin__cat_shared_split_screen_0",
+    "cat_bin__cat_shared_split_screen_1",
+    "cat_bin__cat_co_op_0",
+    "cat_bin__cat_co_op_1",
+    "cat_bin__cat_stats_0",
+    "cat_bin__cat_stats_1",
+    "genres__genre_Action",
+    "genres__genre_Adventure",
+    "genres__genre_Casual",
+    "genres__genre_Early Access",
+    "genres__genre_Free to Play",
+    "genres__genre_Gore",
+    "genres__genre_Indie",
+    "genres__genre_Massively Multiplayer",
+    "genres__genre_RPG",
+    "genres__genre_Racing",
+    "genres__genre_Simulation",
+    "genres__genre_Sports",
+    "genres__genre_Strategy",
+    "genres__genre_Violent"
+  ],
+  "sklearn_version": "1.9.1",
+  "model_size_mb": 0.575,
+  "cv_results": [
+    {
+      "model": "HistGradientBoostingClassifier",
+      "cv_macro_f1_mean": 0.6148,
+      "cv_macro_f1_std": 0.0103,
+      "cv_macro_f1_formatted": "0.6148 +/- 0.0103",
+      "search_time_sec": 184.65
+    },
+    {
+      "model": "LogisticRegression",
+      "cv_macro_f1_mean": 0.6028,
+      "cv_macro_f1_std": 0.0362,
+      "cv_macro_f1_formatted": "0.6028 +/- 0.0362",
+      "search_time_sec": 65.09
+    },
+    {
+      "model": "RandomForestClassifier",
+      "cv_macro_f1_mean": 0.6015,
+      "cv_macro_f1_std": 0.0386,
+      "cv_macro_f1_formatted": "0.6015 +/- 0.0386",
+      "search_time_sec": 115.36
+    }
+  ],
+  "test_metrics": {
+    "accuracy": 0.7225,
+    "macro_f1": 0.5809,
+    "macro_precision": 0.583,
+    "macro_recall": 0.5874,
+    "per_class": {
+      "Low": {
+        "precision": 0.8972,
+        "recall": 0.847,
+        "f1": 0.8714
+      },
+      "Medium": {
+        "precision": 0.4141,
+        "recall": 0.5467,
+        "f1": 0.4713
+      },
+      "High": {
+        "precision": 0.4375,
+        "recall": 0.3684,
+        "f1": 0.4
+      }
+    },
+    "dummy_baseline": {
+      "accuracy": 0.67,
+      "macro_f1": 0.2675
+    }
+  }
+}

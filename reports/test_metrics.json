@@ -1,0 +1,27 @@
+{
+  "accuracy": 0.7225,
+  "macro_f1": 0.5809,
+  "macro_precision": 0.583,
+  "macro_recall": 0.5874,
+  "per_class": {
+    "Low": {
+      "precision": 0.8972,
+      "recall": 0.847,
+      "f1": 0.8714
+    },
+    "Medium": {
+      "precision": 0.4141,
+      "recall": 0.5467,
+      "f1": 0.4713
+    },
+    "High": {
+      "precision": 0.4375,
+      "recall": 0.3684,
+      "f1": 0.4
+    }
+  },
+  "dummy_baseline": {
+    "accuracy": 0.67,
+    "macro_f1": 0.2675
+  }
+}
