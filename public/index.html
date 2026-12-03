@@ -1,690 +1,524 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Steam Game Popularity Predictor</title>
-  <style>
-    :root {
-      --bg: #0f172a;
-      --surface: #1e293b;
-      --surface-alt: #273449;
-      --border: #334155;
-      --text: #f8fafc;
-      --muted: #94a3b8;
-      --accent: #38bdf8;
-      --accent-hover: #0ea5e9;
-      --low: #f59e0b;
-      --medium: #3b82f6;
-      --high: #10b981;
-      --danger: #ef4444;
-    }
-
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-    }
-
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
-      background: radial-gradient(circle at top, #172554 0%, var(--bg) 55%);
-      color: var(--text);
-      min-height: 100vh;
-      line-height: 1.5;
-      padding: 2rem 1rem 4rem;
-    }
-
-    .container {
-      max-width: 1080px;
-      margin: 0 auto;
-    }
-
-    header {
-      text-align: center;
-      margin-bottom: 2rem;
-    }
-
-    .badge {
-      display: inline-block;
-      background: rgba(56, 189, 248, 0.14);
-      color: var(--accent);
-      border: 1px solid rgba(56, 189, 248, 0.35);
-      border-radius: 999px;
-      padding: 0.25rem 0.85rem;
-      font-size: 0.78rem;
-      font-weight: 600;
-      letter-spacing: 0.04em;
-      text-transform: uppercase;
-      margin-bottom: 0.75rem;
-    }
-
-    h1 {
-      font-size: clamp(1.75rem, 3.2vw, 2.5rem);
-      font-weight: 800;
-      letter-spacing: -0.02em;
-      margin-bottom: 0.5rem;
-    }
-
-    .subtitle {
-      color: var(--muted);
-      max-width: 680px;
-      margin: 0 auto;
-      font-size: 0.96rem;
-    }
-
-    .grid {
-      display: grid;
-      grid-template-columns: 1.35fr 0.9fr;
-      gap: 1.5rem;
-      align-items: start;
-    }
-
-    @media (max-width: 860px) {
-      .grid {
-        grid-template-columns: 1fr;
-      }
-    }
-
-    .card {
-      background: rgba(30, 41, 59, 0.92);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 1.5rem;
-      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
-      backdrop-filter: blur(8px);
-    }
-
-    .card h2 {
-      font-size: 1.1rem;
-      font-weight: 700;
-      margin-bottom: 1rem;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-    }
-
-    .presets {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.5rem;
-      margin-bottom: 1.25rem;
-    }
-
-    .preset-btn {
-      background: var(--surface-alt);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 0.38rem 0.7rem;
-      font-size: 0.78rem;
-      cursor: pointer;
-      transition: all 0.15s ease;
-    }
-
-    .preset-btn:hover {
-      border-color: var(--accent);
-      color: var(--accent);
-    }
-
-    .form-row {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 1rem;
-      margin-bottom: 1rem;
-    }
-
-    @media (max-width: 560px) {
-      .form-row {
-        grid-template-columns: 1fr;
-      }
-    }
-
-    .field {
-      margin-bottom: 1rem;
-    }
-
-    label.field-label {
-      display: block;
-      font-size: 0.85rem;
-      font-weight: 600;
-      color: #cbd5e1;
-      margin-bottom: 0.4rem;
-    }
-
-    .hint {
-      font-size: 0.75rem;
-      color: var(--muted);
-      font-weight: 400;
-    }
-
-    input[type="number"],
-    input[type="text"],
-    select {
-      width: 100%;
-      background: var(--bg);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 0.6rem 0.75rem;
-      font-size: 0.92rem;
-      outline: none;
-      transition: border-color 0.15s;
-    }
-
-    input:focus,
-    select:focus {
-      border-color: var(--accent);
-    }
-
-    .chip-group {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.45rem;
-    }
-
-    .chip {
-      position: relative;
-      display: inline-flex;
-      align-items: center;
-    }
-
-    .chip input {
-      position: absolute;
-      opacity: 0;
-      pointer-events: none;
-    }
-
-    .chip span {
-      display: inline-block;
-      padding: 0.35rem 0.72rem;
-      border-radius: 999px;
-      background: var(--bg);
-      border: 1px solid var(--border);
-      color: #cbd5e1;
-      font-size: 0.8rem;
-      cursor: pointer;
-      user-select: none;
-      transition: all 0.15s ease;
-    }
-
-    .chip input:checked + span {
-      background: rgba(56, 189, 248, 0.18);
-      border-color: var(--accent);
-      color: var(--accent);
-      font-weight: 600;
-    }
-
-    .submit-btn {
-      width: 100%;
-      background: linear-gradient(135deg, var(--accent) 0%, #2563eb 100%);
-      color: #fff;
-      border: none;
-      border-radius: 10px;
-      padding: 0.85rem 1.25rem;
-      font-size: 1rem;
-      font-weight: 700;
-      cursor: pointer;
-      transition: transform 0.1s ease, opacity 0.15s ease;
-      margin-top: 0.5rem;
-    }
-
-    .submit-btn:hover {
-      opacity: 0.94;
-    }
-
-    .submit-btn:active {
-      transform: scale(0.99);
-    }
-
-    .submit-btn:disabled {
-      opacity: 0.6;
-      cursor: not-allowed;
-    }
-
-    .error-box {
-      display: none;
-      background: rgba(239, 68, 68, 0.12);
-      border: 1px solid rgba(239, 68, 68, 0.5);
-      color: #fecaca;
-      border-radius: 10px;
-      padding: 0.75rem 1rem;
-      font-size: 0.86rem;
-      margin-bottom: 1rem;
-    }
-
-    .result-placeholder {
-      text-align: center;
-      padding: 2rem 1rem;
-      color: var(--muted);
-      font-size: 0.92rem;
-    }
-
-    .tier-banner {
-      display: none;
-      text-align: center;
-      padding: 1.25rem;
-      border-radius: 12px;
-      background: var(--bg);
-      border: 1px solid var(--border);
-      margin-bottom: 1.25rem;
-    }
-
-    .tier-label-small {
-      font-size: 0.75rem;
-      text-transform: uppercase;
-      letter-spacing: 0.08em;
-      color: var(--muted);
-    }
-
-    .tier-value {
-      font-size: 2rem;
-      font-weight: 800;
-      margin: 0.25rem 0;
-    }
-
-    .tier-Low { color: var(--low); }
-    .tier-Medium { color: var(--medium); }
-    .tier-High { color: var(--high); }
-
-    .prob-list {
-      display: flex;
-      flex-direction: column;
-      gap: 0.85rem;
-      margin-bottom: 1.5rem;
-    }
-
-    .prob-item-head {
-      display: flex;
-      justify-content: space-between;
-      font-size: 0.88rem;
-      font-weight: 600;
-      margin-bottom: 0.3rem;
-    }
-
-    .bar-track {
-      height: 12px;
-      border-radius: 999px;
-      background: var(--bg);
-      overflow: hidden;
-      border: 1px solid var(--border);
-    }
-
-    .bar-fill {
-      height: 100%;
-      width: 0%;
-      border-radius: 999px;
-      transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
-    }
-
-    .bar-Low { background: linear-gradient(90deg, #d97706, var(--low)); }
-    .bar-Medium { background: linear-gradient(90deg, #2563eb, var(--medium)); }
-    .bar-High { background: linear-gradient(90deg, #059669, var(--high)); }
-
-    .meta-box {
-      border-top: 1px solid var(--border);
-      padding-top: 1rem;
-      font-size: 0.82rem;
-      color: var(--muted);
-    }
-
-    .meta-box ul {
-      list-style: none;
-      margin-top: 0.45rem;
-      display: flex;
-      flex-direction: column;
-      gap: 0.3rem;
-    }
-
-    .meta-box strong {
-      color: #e2e8f0;
-    }
-
-    footer {
-      text-align: center;
-      margin-top: 2.25rem;
-      color: var(--muted);
-      font-size: 0.8rem;
-    }
-
-    footer a {
-      color: var(--accent);
-      text-decoration: none;
-    }
-  </style>
+  <link rel="stylesheet" href="/style.css" />
 </head>
 <body>
-  <div class="container">
-    <header>
-      <span class="badge">Programming for AI &bull; Project 2 &bull; UET Lahore</span>
-      <h1>Steam Game Popularity Predictor</h1>
-      <p class="subtitle">
-        Predicts a game's SteamSpy ownership tier (<strong>Low</strong>, <strong>Medium</strong>, or <strong>High</strong>)
-        using strictly <strong>pre-launch</strong> store metadata &mdash; zero post-launch ratings or playtime leakage.
-      </p>
-    </header>
-
-    <div class="grid">
-      <!-- Form Card -->
-      <section class="card">
-        <h2>
-          <span>Pre-Launch Game Metadata</span>
-          <span class="hint" id="model-tag">Loading model info...</span>
-        </h2>
-
-        <div class="presets">
-          <button type="button" class="preset-btn" onclick="applyPreset('indie')">Preset: Indie Single-player ($9.99)</button>
-          <button type="button" class="preset-btn" onclick="applyPreset('f2p')">Preset: Free-to-Play Co-op ($0)</button>
-          <button type="button" class="preset-btn" onclick="applyPreset('aaa')">Preset: Major Action RPG ($49.99)</button>
+  <!-- Slim Sticky Header -->
+  <header class="site-header">
+    <div class="container header-inner">
+      <div class="brand">
+        <span class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="6" y1="12" x2="10" y2="12"></line>
+            <line x1="8" y1="10" x2="8" y2="14"></line>
+            <line x1="15" y1="13" x2="15.01" y2="13"></line>
+            <line x1="18" y1="11" x2="18.01" y2="11"></line>
+            <rect x="2" y="6" width="20" height="12" rx="4"></rect>
+          </svg>
+        </span>
+        <div class="brand-text">
+          <h1>Steam Popularity Predictor</h1>
+          <span class="course-badge">Programming for AI &middot; Project 2 &middot; UET Lahore</span>
         </div>
+      </div>
 
-        <div id="error-box" class="error-box"></div>
+      <button
+        id="theme-toggle"
+        type="button"
+        class="theme-toggle"
+        aria-label="Toggle color theme"
+        aria-pressed="true"
+      >
+        <span class="theme-icon theme-icon-sun" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+          </svg>
+        </span>
+        <span class="theme-icon theme-icon-moon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+          </svg>
+        </span>
+        <span id="theme-label">Dark</span>
+      </button>
+    </div>
+  </header>
 
-        <form id="predict-form">
-          <div class="form-row">
-            <div>
-              <label class="field-label" for="price">Price (USD)</label>
-              <input id="price" name="price" type="number" min="0" max="5000" step="0.01" value="9.99" required />
-            </div>
-            <div>
-              <label class="field-label" for="achievements">Planned Achievements</label>
-              <input id="achievements" name="achievements" type="number" min="0" max="10000" step="1" value="20" required />
-            </div>
-          </div>
+  <main class="container main-content">
+    <!-- Hero Strip -->
+    <section class="hero" aria-label="Introduction">
+      <p class="hero-lead">
+        Estimate a Steam game's ownership tier (<strong>Low</strong>, <strong>Medium</strong>, or <strong>High</strong>) from store metadata before launch.
+      </p>
+      <span class="info-pill">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+        </svg>
+        Uses only pre-launch information
+      </span>
+    </section>
 
-          <div class="form-row">
-            <div>
-              <label class="field-label" for="release_year">Release Year</label>
-              <input id="release_year" name="release_year" type="number" min="1990" max="2035" step="1" value="2018" required />
-            </div>
-            <div>
-              <label class="field-label" for="release_month">Release Month</label>
-              <select id="release_month" name="release_month">
-                <option value="1">1 - January</option>
-                <option value="2">2 - February</option>
-                <option value="3">3 - March</option>
-                <option value="4">4 - April</option>
-                <option value="5">5 - May</option>
-                <option value="6">6 - June</option>
-                <option value="7">7 - July</option>
-                <option value="8">8 - August</option>
-                <option value="9">9 - September</option>
-                <option value="10" selected>10 - October</option>
-                <option value="11">11 - November</option>
-                <option value="12">12 - December</option>
-              </select>
-            </div>
-          </div>
+    <!-- Primary View Tabs -->
+    <nav class="tabs-bar" role="tablist" aria-label="Dashboard sections">
+      <button id="tab-btn-predict" class="tab-btn is-active" type="button" role="tab" aria-selected="true" aria-controls="panel-predict" data-tab="predict">
+        Predict
+      </button>
+      <button id="tab-btn-how" class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="panel-how" data-tab="how">
+        How it works
+      </button>
+      <button id="tab-btn-perf" class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="panel-perf" data-tab="perf">
+        Model performance
+      </button>
+    </nav>
 
-          <div class="form-row">
-            <div>
-              <label class="field-label" for="required_age">Required Age</label>
-              <select id="required_age" name="required_age">
-                <option value="0" selected>0 (Everyone)</option>
-                <option value="3">3+</option>
-                <option value="7">7+</option>
-                <option value="12">12+</option>
-                <option value="16">16+</option>
-                <option value="18">18+ (Mature)</option>
-              </select>
+    <!-- TAB 1: PREDICT -->
+    <section id="panel-predict" class="tab-panel is-active" role="tabpanel" aria-labelledby="tab-btn-predict">
+      <!-- Presets & Reset Toolbar -->
+      <div class="toolbar" aria-label="Quick presets">
+        <div class="preset-group">
+          <span class="toolbar-label">Presets:</span>
+          <button type="button" class="btn btn-ghost preset-btn" data-preset="indie">Indie Single-player ($9.99)</button>
+          <button type="button" class="btn btn-ghost preset-btn" data-preset="f2p">Free-to-Play Co-op ($0)</button>
+          <button type="button" class="btn btn-ghost preset-btn" data-preset="aaa">Major Action RPG ($49.99)</button>
+        </div>
+        <button id="reset-btn" type="button" class="btn btn-outline">Reset</button>
+      </div>
+
+      <div class="workspace-grid">
+        <!-- Left Column: Grouped Input Cards -->
+        <form id="predict-form" class="inputs-column" novalidate>
+          <!-- Card 1: Basics -->
+          <section class="card input-card" aria-labelledby="heading-basics">
+            <div class="card-head">
+              <h2 id="heading-basics">Basics</h2>
+              <span class="card-sub">Pricing, schedule &amp; age rating</span>
             </div>
-            <div>
-              <label class="field-label">Platforms &amp; Language</label>
-              <div class="chip-group">
-                <label class="chip"><input type="checkbox" id="plat-windows" checked /><span>Windows</span></label>
-                <label class="chip"><input type="checkbox" id="plat-mac" /><span>Mac</span></label>
-                <label class="chip"><input type="checkbox" id="plat-linux" /><span>Linux</span></label>
-                <label class="chip"><input type="checkbox" id="english" checked /><span>English</span></label>
+
+            <!-- Price + Slider + F2P Toggle -->
+            <div class="control-block">
+              <div class="control-top">
+                <label for="price-input" class="field-label">
+                  Launch Price (USD)
+                  <span id="price-live-label" class="live-value">$9.99</span>
+                </label>
+                <button id="f2p-toggle" type="button" class="toggle-pill" aria-pressed="false">
+                  Free to play ($0)
+                </button>
+              </div>
+              <div class="slider-sync-row">
+                <input id="price-slider" type="range" min="0" max="100" step="0.5" value="9.99" aria-label="Launch price slider" />
+                <input id="price-input" name="price" type="number" min="0" max="5000" step="0.01" value="9.99" class="num-input" required />
+              </div>
+              <p id="price-error" class="inline-error" role="alert" hidden></p>
+            </div>
+
+            <!-- Release Year Stepper & Required Age -->
+            <div class="two-col-fields">
+              <div class="control-block">
+                <label for="release-year-input" class="field-label">Release Year</label>
+                <div class="stepper">
+                  <button id="year-dec" type="button" class="stepper-btn" aria-label="Decrease release year">&minus;</button>
+                  <input id="release-year-input" name="release_year" type="number" min="1990" max="2035" step="1" value="2018" class="stepper-input" required />
+                  <button id="year-inc" type="button" class="stepper-btn" aria-label="Increase release year">+</button>
+                </div>
+                <p id="year-error" class="inline-error" role="alert" hidden></p>
+              </div>
+
+              <div class="control-block">
+                <label for="required-age-select" class="field-label">Required Age</label>
+                <select id="required-age-select" name="required_age" class="select-input">
+                  <option value="0" selected>0 (Everyone)</option>
+                  <option value="3">3+</option>
+                  <option value="7">7+</option>
+                  <option value="12">12+</option>
+                  <option value="16">16+</option>
+                  <option value="18">18+ (Mature)</option>
+                </select>
               </div>
             </div>
-          </div>
 
-          <div class="field">
-            <label class="field-label">Genres <span class="hint">(multi-select)</span></label>
-            <div id="genres-container" class="chip-group"></div>
-          </div>
+            <!-- Release Month Pill-Picker -->
+            <div class="control-block">
+              <div class="control-top">
+                <span id="month-label" class="field-label">
+                  Release Month
+                  <span id="month-live-label" class="live-value">October (10)</span>
+                </span>
+              </div>
+              <div id="month-picker" class="month-grid" role="group" aria-labelledby="month-label"></div>
+            </div>
 
-          <div class="field">
-            <label class="field-label" for="custom-genres">Extra / Unseen Genres <span class="hint">(optional, comma-separated)</span></label>
-            <input id="custom-genres" type="text" placeholder="e.g. Cozy Roguelike" />
-          </div>
+            <!-- Achievements + Slider -->
+            <div class="control-block">
+              <div class="control-top">
+                <label for="achievements-input" class="field-label">
+                  Planned Achievements
+                  <span id="achievements-live-label" class="live-value">20</span>
+                </label>
+              </div>
+              <div class="slider-sync-row">
+                <input id="achievements-slider" type="range" min="0" max="200" step="1" value="20" aria-label="Planned achievements slider" />
+                <input id="achievements-input" name="achievements" type="number" min="0" max="10000" step="1" value="20" class="num-input" required />
+              </div>
+              <p id="achievements-error" class="inline-error" role="alert" hidden></p>
+            </div>
+          </section>
 
-          <div class="field">
-            <label class="field-label">Store Categories <span class="hint">(top training categories)</span></label>
-            <div id="categories-container" class="chip-group"></div>
-          </div>
+          <!-- Card 2: Platforms & Language -->
+          <section class="card input-card" aria-labelledby="heading-platforms">
+            <div class="card-head">
+              <h2 id="heading-platforms">Platforms &amp; language</h2>
+              <span class="card-sub">At least one platform required</span>
+            </div>
 
-          <button id="submit-btn" type="submit" class="submit-btn">Predict Popularity Tier</button>
+            <div class="platform-chip-grid" role="group" aria-label="Supported platforms and language">
+              <button type="button" class="icon-chip is-selected" data-platform="windows" aria-pressed="true">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
+                  <path d="M3 5.5L10.5 4.4V11.5H3V5.5ZM11.5 4.25L21 2.8V11.5H11.5V4.25ZM3 12.5H10.5V19.6L3 18.5V12.5ZM11.5 12.5H21V21.2L11.5 19.75V12.5Z"/>
+                </svg>
+                Windows
+              </button>
+
+              <button type="button" class="icon-chip" data-platform="mac" aria-pressed="false">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="2" y="4" width="20" height="13" rx="2"></rect>
+                  <path d="M8 21h8M12 17v4"></path>
+                </svg>
+                macOS
+              </button>
+
+              <button type="button" class="icon-chip" data-platform="linux" aria-pressed="false">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="4 17 10 11 4 5"></polyline>
+                  <line x1="12" y1="19" x2="20" y2="19"></line>
+                </svg>
+                Linux
+              </button>
+
+              <button id="english-chip" type="button" class="icon-chip is-selected" aria-pressed="true">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="10"></circle>
+                  <line x1="2" y1="12" x2="22" y2="12"></line>
+                  <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
+                </svg>
+                English
+              </button>
+            </div>
+            <p id="platform-error" class="inline-error" role="alert" hidden></p>
+          </section>
+
+          <!-- Card 3: Genres -->
+          <section class="card input-card" aria-labelledby="heading-genres">
+            <div class="card-head">
+              <div>
+                <h2 id="heading-genres">Genres</h2>
+                <span id="genres-count" class="card-sub">0 genres selected</span>
+              </div>
+              <button id="genres-clear" type="button" class="btn-link">Clear</button>
+            </div>
+
+            <div class="search-row">
+              <label for="genres-search" class="sr-only">Filter genres</label>
+              <input id="genres-search" type="search" class="search-input" placeholder="Search genres..." autocomplete="off" />
+            </div>
+
+            <div id="genres-chips" class="selectable-chips" role="group" aria-label="Steam genres"></div>
+            <p id="genres-empty-hint" class="empty-hint" hidden>Pick at least one genre for a stronger prediction.</p>
+          </section>
+
+          <!-- Card 4: Categories -->
+          <section class="card input-card" aria-labelledby="heading-categories">
+            <div class="card-head">
+              <div>
+                <h2 id="heading-categories">Categories</h2>
+                <span id="categories-count" class="card-sub">0 categories selected</span>
+              </div>
+              <button id="categories-clear" type="button" class="btn-link">Clear</button>
+            </div>
+
+            <div class="search-row">
+              <label for="categories-search" class="sr-only">Filter categories</label>
+              <input id="categories-search" type="search" class="search-input" placeholder="Search categories..." autocomplete="off" />
+            </div>
+
+            <div id="categories-chips" class="selectable-chips" role="group" aria-label="Steam store categories"></div>
+            <p id="categories-empty-hint" class="empty-hint" hidden>No matching categories found.</p>
+          </section>
         </form>
-      </section>
 
-      <!-- Results Card -->
-      <aside class="card">
-        <h2>Prediction Output</h2>
+        <!-- Right Column: Sticky Results Card -->
+        <aside class="results-column">
+          <section class="card results-card" aria-labelledby="heading-results">
+            <div class="results-header">
+              <div>
+                <h2 id="heading-results">Prediction</h2>
+                <span id="status-indicator" class="status-text">Ready</span>
+              </div>
+              <button id="predict-now-btn" type="button" class="btn btn-primary">
+                <span id="btn-spinner" class="spinner" hidden aria-hidden="true"></span>
+                <span>Predict</span>
+              </button>
+            </div>
 
-        <div id="result-placeholder" class="result-placeholder">
-          Configure the game's pre-launch attributes and click <strong>Predict Popularity Tier</strong> to view class probabilities.
+            <!-- API Error Banner -->
+            <div id="api-error-banner" class="error-banner" role="alert" hidden>
+              <span id="api-error-message">Unable to reach /predict.</span>
+              <button id="retry-btn" type="button" class="btn btn-small">Retry</button>
+            </div>
+
+            <!-- Live Prediction Region -->
+            <div id="results-live-region" aria-live="polite" aria-atomic="true">
+              <!-- Loading Skeleton -->
+              <div id="results-skeleton" class="skeleton-wrap" hidden>
+                <div class="skeleton skeleton-badge"></div>
+                <div class="skeleton skeleton-gauge"></div>
+                <div class="skeleton skeleton-bar"></div>
+                <div class="skeleton skeleton-bar"></div>
+                <div class="skeleton skeleton-bar"></div>
+              </div>
+
+              <!-- Active Result -->
+              <div id="results-content" class="results-content">
+                <div class="tier-hero">
+                  <span id="predicted-tier-badge" class="tier-badge tier-Low">—</span>
+                  <p id="predicted-tier-desc" class="tier-desc">Waiting for prediction...</p>
+                </div>
+
+                <!-- Pure SVG Semicircle Gauge -->
+                <div class="gauge-wrap" aria-label="Top predicted class confidence gauge">
+                  <svg class="gauge-svg" viewBox="0 0 200 115" role="img" aria-labelledby="gauge-caption">
+                    <title id="gauge-caption">Top class probability gauge</title>
+                    <path class="gauge-track" d="M 20 100 A 80 80 0 0 1 180 100" fill="none" stroke-width="14" stroke-linecap="round" />
+                    <path id="gauge-arc" class="gauge-fill tier-stroke-Low" d="M 20 100 A 80 80 0 0 1 180 100" fill="none" stroke-width="14" stroke-linecap="round" />
+                  </svg>
+                  <div class="gauge-readout">
+                    <span id="gauge-percent" class="gauge-percent">0.0%</span>
+                    <span class="gauge-sub">Top class confidence</span>
+                  </div>
+                </div>
+
+                <!-- Three Animated Horizontal Probability Bars -->
+                <div class="prob-bars">
+                  <div class="prob-row">
+                    <div class="prob-head">
+                      <span class="prob-name"><i class="dot dot-Low" aria-hidden="true"></i>Low <small>(0&ndash;20k)</small></span>
+                      <span id="prob-val-Low" class="prob-pct">0.0%</span>
+                    </div>
+                    <div class="bar-track"><div id="bar-Low" class="bar-fill fill-Low"></div></div>
+                  </div>
+
+                  <div class="prob-row">
+                    <div class="prob-head">
+                      <span class="prob-name"><i class="dot dot-Medium" aria-hidden="true"></i>Medium <small>(20k&ndash;100k)</small></span>
+                      <span id="prob-val-Medium" class="prob-pct">0.0%</span>
+                    </div>
+                    <div class="bar-track"><div id="bar-Medium" class="bar-fill fill-Medium"></div></div>
+                  </div>
+
+                  <div class="prob-row">
+                    <div class="prob-head">
+                      <span class="prob-name"><i class="dot dot-High" aria-hidden="true"></i>High <small>(100k+)</small></span>
+                      <span id="prob-val-High" class="prob-pct">0.0%</span>
+                    </div>
+                    <div class="bar-track"><div id="bar-High" class="bar-fill fill-High"></div></div>
+                  </div>
+                </div>
+
+                <!-- What-If Comparison -->
+                <div id="whatif-box" class="whatif-box" hidden>
+                  <span class="whatif-title">Compare with previous prediction:</span>
+                  <div id="whatif-deltas" class="whatif-deltas"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Session Prediction History (Last 5) -->
+            <div class="history-section">
+              <div class="history-head">
+                <h3>Recent Session Predictions</h3>
+                <span class="card-sub">Click to restore</span>
+              </div>
+              <ul id="history-list" class="history-list">
+                <li class="history-empty">Predictions made in this session appear here.</li>
+              </ul>
+            </div>
+          </section>
+        </aside>
+      </div>
+    </section>
+
+    <!-- TAB 2: HOW IT WORKS -->
+    <section id="panel-how" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-how" hidden>
+      <div class="card">
+        <div class="card-head">
+          <h2>Single Scikit-Learn Pipeline</h2>
+          <span class="card-sub">Fit strictly on training folds &mdash; zero test leakage</span>
         </div>
 
-        <div id="tier-banner" class="tier-banner">
-          <div class="tier-label-small">Predicted Popularity Tier</div>
-          <div id="tier-value" class="tier-value">-</div>
-          <div id="tier-desc" class="hint"></div>
-        </div>
-
-        <div id="prob-list" class="prob-list" style="display: none;">
-          <div>
-            <div class="prob-item-head"><span>Low (0 &ndash; 20k)</span><span id="prob-Low-text">0%</span></div>
-            <div class="bar-track"><div id="bar-Low" class="bar-fill bar-Low"></div></div>
+        <div class="pipeline-flow" aria-label="Machine learning pipeline diagram">
+          <div class="pipe-node">
+            <span class="pipe-step">1. Raw Input</span>
+            <strong>8 Pre-Launch Fields</strong>
+            <small>price, release_date, platforms, categories, genres, achievements, required_age, english</small>
           </div>
-          <div>
-            <div class="prob-item-head"><span>Medium (20k &ndash; 100k)</span><span id="prob-Medium-text">0%</span></div>
-            <div class="bar-track"><div id="bar-Medium" class="bar-fill bar-Medium"></div></div>
+          <div class="pipe-arrow" aria-hidden="true">&rarr;</div>
+          <div class="pipe-node">
+            <span class="pipe-step">2. Feature Builder</span>
+            <strong>PreLaunchFeatureBuilder</strong>
+            <small>Extracts year/month, is_free, counts &amp; top-12 category flags from train fold</small>
           </div>
-          <div>
-            <div class="prob-item-head"><span>High (100k+)</span><span id="prob-High-text">0%</span></div>
-            <div class="bar-track"><div id="bar-High" class="bar-fill bar-High"></div></div>
+          <div class="pipe-arrow" aria-hidden="true">&rarr;</div>
+          <div class="pipe-node">
+            <span class="pipe-step">3. ColumnTransformer</span>
+            <strong>Unified Preprocessing</strong>
+            <small>Numeric: Median + StandardScaler<br />Flags: Mode + OneHotEncoder<br />Genres: MultiLabelBinarizer (ignores unseen)</small>
+          </div>
+          <div class="pipe-arrow" aria-hidden="true">&rarr;</div>
+          <div class="pipe-node pipe-node-accent">
+            <span class="pipe-step">4. Classifier</span>
+            <strong>HistGradientBoosting</strong>
+            <small>class_weight=&ldquo;balanced&rdquo;, tuned via 5-fold StratifiedKFold (Macro-F1)</small>
+          </div>
+          <div class="pipe-arrow" aria-hidden="true">&rarr;</div>
+          <div class="pipe-node">
+            <span class="pipe-step">5. Output</span>
+            <strong>Tier + Probabilities</strong>
+            <small>Low / Medium / High owner tier probabilities</small>
+          </div>
+        </div>
+      </div>
+
+      <div class="card leakage-card">
+        <div class="card-head">
+          <h2>Leakage Control Policy</h2>
+          <span class="card-sub">Enforced by assert_no_leakage()</span>
+        </div>
+        <div class="leakage-grid">
+          <div class="leakage-item">
+            <h3>Excluded Post-Launch Outcomes</h3>
+            <p><code>positive_ratings</code>, <code>negative_ratings</code>, <code>average_playtime</code>, and <code>median_playtime</code> happen <em>after</em> release and directly reflect player adoption.</p>
+          </div>
+          <div class="leakage-item">
+            <h3>Excluded Target &amp; Community Tags</h3>
+            <p><code>owners</code>, <code>owners_min</code>, <code>popularity_tier</code> are target columns; <code>steamspy_tags</code> are largely user-generated post-launch.</p>
+          </div>
+          <div class="leakage-item">
+            <h3>Excluded Identifiers</h3>
+            <p><code>appid</code>, <code>name</code>, <code>developer</code>, and <code>publisher</code> are omitted to avoid ID memorization and keep predictions generalizable.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: MODEL PERFORMANCE -->
+    <section id="panel-perf" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-perf" hidden>
+      <!-- KPI Summary Strip -->
+      <div class="kpi-grid" id="perf-kpis">
+        <div class="card kpi-card">
+          <span class="kpi-label">Selected Model</span>
+          <strong id="kpi-model" class="kpi-value">&mdash;</strong>
+          <span id="kpi-sample" class="kpi-sub">Loading...</span>
+        </div>
+        <div class="card kpi-card">
+          <span class="kpi-label">Held-Out Test Accuracy</span>
+          <strong id="kpi-acc" class="kpi-value">&mdash;</strong>
+          <span id="kpi-dummy-acc" class="kpi-sub">Dummy baseline: &mdash;</span>
+        </div>
+        <div class="card kpi-card">
+          <span class="kpi-label">Held-Out Test Macro-F1</span>
+          <strong id="kpi-f1" class="kpi-value">&mdash;</strong>
+          <span id="kpi-dummy-f1" class="kpi-sub">Dummy baseline: &mdash;</span>
+        </div>
+        <div class="card kpi-card">
+          <span class="kpi-label">Macro Precision / Recall</span>
+          <strong id="kpi-pr" class="kpi-value">&mdash;</strong>
+          <span id="kpi-sklearn" class="kpi-sub">scikit-learn &mdash;</span>
+        </div>
+      </div>
+
+      <div class="perf-two-col">
+        <!-- CV Results Table -->
+        <div class="card">
+          <div class="card-head">
+            <h2>5-Fold Stratified CV Comparison</h2>
+            <span class="card-sub">Scoring: f1_macro</span>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Model</th>
+                  <th>CV Macro-F1</th>
+                  <th>Search Time</th>
+                </tr>
+              </thead>
+              <tbody id="cv-table-body">
+                <tr><td colspan="3">Loading metrics...</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <h3 class="sub-table-title">Per-Class Test Metrics</h3>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Tier</th>
+                  <th>Precision</th>
+                  <th>Recall</th>
+                  <th>F1-Score</th>
+                </tr>
+              </thead>
+              <tbody id="perclass-table-body">
+                <tr><td colspan="4">Loading metrics...</td></tr>
+              </tbody>
+            </table>
           </div>
         </div>
 
-        <div class="meta-box">
-          <strong>Tier Definitions (SteamSpy Owners):</strong>
-          <ul id="tier-cutoffs-list"></ul>
-          <p style="margin-top: 0.75rem;" id="model-metrics-summary"></p>
+        <!-- CSS Grid Confusion Matrix Heatmap -->
+        <div class="card">
+          <div class="card-head">
+            <h2>Held-Out Test Confusion Matrix</h2>
+            <span class="card-sub">Counts &amp; row-normalized %</span>
+          </div>
+          <div id="cm-container" class="cm-wrapper">
+            <p class="empty-hint">Loading confusion matrix...</p>
+          </div>
         </div>
-      </aside>
-    </div>
+      </div>
 
-    <footer>
-      API Docs: <a href="/docs" target="_blank">/docs</a> &bull;
-      Health: <a href="/health" target="_blank">/health</a> &bull;
-      Metadata: <a href="/meta" target="_blank">/meta</a>
-    </footer>
-  </div>
+      <!-- Honest Limitations -->
+      <div class="card limitations-card">
+        <div class="card-head">
+          <h2>Honest Limitations</h2>
+          <span class="card-sub">What to keep in mind when interpreting predictions</span>
+        </div>
+        <ul class="limitations-list">
+          <li><strong>Class Imbalance:</strong> Roughly 67% of sampled games belong to the <code>Low</code> tier, making <code>Medium</code> and <code>High</code> boundaries harder to separate cleanly even with balanced class weights.</li>
+          <li><strong>Strong Temporal Signal:</strong> <code>release_year</code> is the strongest predictor because older titles had more years to accumulate owners and faced less store competition.</li>
+          <li><strong>Dataset Cutoff (~2019):</strong> The SteamSpy dataset ends around early 2019, so modern pricing/market trends after 2019 are extrapolated.</li>
+          <li><strong>Pre-Launch Ceiling:</strong> Pre-launch store metadata cannot capture marketing budgets, Steam wishlist velocity, streamer coverage, or post-launch player reception.</li>
+        </ul>
+      </div>
+    </section>
+  </main>
 
-  <script>
-    let metaCache = null;
+  <footer class="site-footer container">
+    <span>steam-popularity-predictor2 &middot; FastAPI + scikit-learn</span>
+    <span class="footer-links">
+      <a href="/docs" target="_blank" rel="noopener noreferrer">API Docs</a> &middot;
+      <a href="/health" target="_blank" rel="noopener noreferrer">/health</a> &middot;
+      <a href="/meta" target="_blank" rel="noopener noreferrer">/meta</a> &middot;
+      <a href="/metrics" target="_blank" rel="noopener noreferrer">/metrics</a>
+    </span>
+  </footer>
 
-    async function loadMeta() {
-      try {
-        const res = await fetch("/meta");
-        if (!res.ok) throw new Error("Failed to load /meta");
-        metaCache = await res.json();
-
-        const genresEl = document.getElementById("genres-container");
-        genresEl.innerHTML = "";
-        (metaCache.genres || []).forEach((g) => {
-          const checked = g === "Indie" || g === "Action" ? "checked" : "";
-          genresEl.insertAdjacentHTML(
-            "beforeend",
-            `<label class="chip"><input type="checkbox" name="genre" value="${g}" ${checked} /><span>${g}</span></label>`
-          );
-        });
-
-        const catsEl = document.getElementById("categories-container");
-        catsEl.innerHTML = "";
-        (metaCache.categories || []).forEach((c) => {
-          const checked = c === "Single-player" || c === "Steam Achievements" ? "checked" : "";
-          catsEl.insertAdjacentHTML(
-            "beforeend",
-            `<label class="chip"><input type="checkbox" name="category" value="${c}" ${checked} /><span>${c}</span></label>`
-          );
-        });
-
-        const cutoffsList = document.getElementById("tier-cutoffs-list");
-        cutoffsList.innerHTML = "";
-        Object.entries(metaCache.tier_cutoffs || {}).forEach(([tier, desc]) => {
-          cutoffsList.insertAdjacentHTML("beforeend", `<li><strong>${tier}:</strong> ${desc}</li>`);
-        });
-
-        document.getElementById("model-tag").textContent = metaCache.best_model
-          ? `Model: ${metaCache.best_model}`
-          : "Model ready";
-
-        if (metaCache.test_metrics && metaCache.test_metrics.macro_f1 !== undefined) {
-          document.getElementById("model-metrics-summary").innerHTML =
-            `<strong>Held-out Test:</strong> Macro-F1 = ${(metaCache.test_metrics.macro_f1 * 100).toFixed(1)}%, ` +
-            `Accuracy = ${(metaCache.test_metrics.accuracy * 100).toFixed(1)}%`;
-        }
-      } catch (err) {
-        showError("Could not load model metadata from /meta: " + err.message);
-      }
-    }
-
-    function setCheckedValues(name, values) {
-      const set = new Set(values);
-      document.querySelectorAll(`input[name="${name}"]`).forEach((el) => {
-        el.checked = set.has(el.value);
-      });
-    }
-
-    function applyPreset(kind) {
-      if (kind === "indie") {
-        document.getElementById("price").value = 9.99;
-        document.getElementById("achievements").value = 15;
-        document.getElementById("release_year").value = 2018;
-        document.getElementById("release_month").value = 8;
-        document.getElementById("required_age").value = 0;
-        document.getElementById("plat-windows").checked = true;
-        document.getElementById("plat-mac").checked = false;
-        document.getElementById("plat-linux").checked = false;
-        document.getElementById("english").checked = true;
-        setCheckedValues("genre", ["Indie", "Adventure"]);
-        setCheckedValues("category", ["Single-player"]);
-      } else if (kind === "f2p") {
-        document.getElementById("price").value = 0;
-        document.getElementById("achievements").value = 40;
-        document.getElementById("release_year").value = 2017;
-        document.getElementById("release_month").value = 5;
-        document.getElementById("required_age").value = 0;
-        document.getElementById("plat-windows").checked = true;
-        document.getElementById("plat-mac").checked = true;
-        document.getElementById("plat-linux").checked = true;
-        document.getElementById("english").checked = true;
-        setCheckedValues("genre", ["Action", "Free to Play", "Massively Multiplayer"]);
-        setCheckedValues("category", ["Multi-player", "Online Multi-Player", "Co-op", "Steam Achievements", "Steam Trading Cards"]);
-      } else if (kind === "aaa") {
-        document.getElementById("price").value = 49.99;
-        document.getElementById("achievements").value = 60;
-        document.getElementById("release_year").value = 2016;
-        document.getElementById("release_month").value = 11;
-        document.getElementById("required_age").value = 18;
-        document.getElementById("plat-windows").checked = true;
-        document.getElementById("plat-mac").checked = true;
-        document.getElementById("plat-linux").checked = false;
-        document.getElementById("english").checked = true;
-        setCheckedValues("genre", ["Action", "RPG", "Adventure"]);
-        setCheckedValues("category", ["Single-player", "Steam Achievements", "Steam Cloud", "Full controller support", "Steam Trading Cards"]);
-      }
-    }
-
-    function showError(msg) {
-      const box = document.getElementById("error-box");
-      box.textContent = msg;
-      box.style.display = "block";
-    }
-
-    function clearError() {
-      const box = document.getElementById("error-box");
-      box.style.display = "none";
-      box.textContent = "";
-    }
-
-    document.getElementById("predict-form").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      clearError();
-
-      const btn = document.getElementById("submit-btn");
-      btn.disabled = true;
-      btn.textContent = "Predicting...";
-
-      const selectedGenres = Array.from(document.querySelectorAll('input[name="genre"]:checked')).map((el) => el.value);
-      const customGenresRaw = document.getElementById("custom-genres").value;
-      if (customGenresRaw.trim()) {
-        customGenresRaw.split(",").forEach((g) => {
-          const clean = g.trim();
-          if (clean) selectedGenres.push(clean);
-        });
-      }
-
-      const selectedCategories = Array.from(document.querySelectorAll('input[name="category"]:checked')).map((el) => el.value);
-
-      const payload = {
-        price: parseFloat(document.getElementById("price").value),
-        genres: selectedGenres,
-        platforms: {
-          windows: document.getElementById("plat-windows").checked,
-          mac: document.getElementById("plat-mac").checked,
-          linux: document.getElementById("plat-linux").checked,
-        },
-        release_year: parseInt(document.getElementById("release_year").value, 10),
-        release_month: parseInt(document.getElementById("release_month").value, 10),
-        achievements: parseInt(document.getElementById("achievements").value, 10),
-        required_age: parseInt(document.getElementById("required_age").value, 10),
-        categories: selectedCategories,
-        english: document.getElementById("english").checked,
-      };
-
-      try {
-        const res = await fetch("/predict", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload),
-        });
-        const data = await res.json();
-        if (!res.ok) {
-          const detail = Array.isArray(data.detail)
-            ? data.detail.map((d) => `${d.loc.join(".")}: ${d.msg}`).join("; ")
-            : data.detail || "Prediction request failed";
-          showError(detail);
-          return;
-        }
-
-        document.getElementById("result-placeholder").style.display = "none";
-        const banner = document.getElementById("tier-banner");
-        const tierVal = document.getElementById("tier-value");
-        const tierDesc = document.getElementById("tier-desc");
-
-        banner.style.display = "block";
-        tierVal.textContent = data.predicted_tier;
-        tierVal.className = `tier-value tier-${data.predicted_tier}`;
-        tierDesc.textContent = (metaCache && metaCache.tier_cutoffs && metaCache.tier_cutoffs[data.predicted_tier]) || "";
-
-        document.getElementById("prob-list").style.display = "flex";
-        ["Low", "Medium", "High"].forEach((tier) => {
-          const p = (data.probabilities[tier] || 0) * 100;
-          document.getElementById(`prob-${tier}-text`).textContent = `${p.toFixed(1)}%`;
-          document.getElementById(`bar-${tier}`).style.width = `${Math.min(100, Math.max(0, p))}%`;
-        });
-      } catch (err) {
-        showError("Network error calling /predict: " + err.message);
-      } finally {
-        btn.disabled = false;
-        btn.textContent = "Predict Popularity Tier";
-      }
-    });
-
-    loadMeta();
-  </script>
+  <script src="/script.js" defer></script>
 </body>
 </html>

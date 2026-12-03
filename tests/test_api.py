@@ -30,6 +30,31 @@ def test_meta_endpoint() -> None:
     assert "Low" in data["tier_cutoffs"]
 
 
+def test_metrics_endpoint() -> None:
+    response = client.get("/metrics")
+    assert response.status_code == 200
+    data = response.json()
+    assert data["best_model"] == "HistGradientBoostingClassifier"
+    assert len(data["cv_results"]) == 3
+    assert "accuracy" in data["test_metrics"]
+    assert "macro_f1" in data["test_metrics"]
+    assert "dummy_baseline" in data["test_metrics"]
+    assert data["confusion_matrix"] is not None
+    assert data["confusion_matrix"]["labels"] == ["Low", "Medium", "High"]
+    assert len(data["confusion_matrix"]["matrix"]) == 3
+
+
+def test_static_frontend_assets_served() -> None:
+    for path, content_type in [
+        ("/", "text/html"),
+        ("/style.css", "text/css"),
+        ("/script.js", "javascript"),
+    ]:
+        res = client.get(path)
+        assert res.status_code == 200
+        assert content_type in res.headers.get("content-type", "")
+
+
 def test_predict_valid_request() -> None:
     payload = {
         "price": 14.99,

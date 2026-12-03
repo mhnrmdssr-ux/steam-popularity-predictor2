@@ -9,6 +9,7 @@ Exposes `app = FastAPI()` with:
 
 from __future__ import annotations
 
+import csv
 import json
 import sys
 from pathlib import Path
@@ -17,7 +18,7 @@ from typing import Dict, List
 import joblib
 import pandas as pd
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse
 from pydantic import BaseModel, Field, field_validator
 
 # Ensure repo root is on sys.path so `src.features` resolves when unpickling on Vercel.
@@ -28,9 +29,12 @@ if str(ROOT_DIR) not in sys.path:
 from src.features import RAW_PRELAUNCH_COLUMNS, assert_no_leakage  # noqa: E402
 
 MODELS_DIR = ROOT_DIR / "models"
+REPORTS_DIR = ROOT_DIR / "reports"
+PUBLIC_DIR = ROOT_DIR / "public"
 MODEL_PATH = MODELS_DIR / "steam_pipeline.joblib"
 METADATA_PATH = MODELS_DIR / "metadata.json"
-PUBLIC_HTML_PATH = ROOT_DIR / "public" / "index.html"
+CONFUSION_MATRIX_PATH = REPORTS_DIR / "confusion_matrix.csv"
+PUBLIC_HTML_PATH = PUBLIC_DIR / "index.html"
 
 # Load pipeline and metadata once at startup (read-only; no runtime disk writes).
 if not MODEL_PATH.exists():
@@ -121,6 +125,24 @@ def serve_frontend() -> HTMLResponse:
     return HTMLResponse(content=PUBLIC_HTML_PATH.read_text(encoding="utf-8"))
 
 
+@app.get("/style.css", include_in_schema=False)
+def serve_css() -> FileResponse:
+    """Serve frontend stylesheet (works both under uvicorn and Vercel rewrites)."""
+    css_path = PUBLIC_DIR / "style.css"
+    if not css_path.exists():
+        raise HTTPException(status_code=404, detail="Stylesheet not found.")
+    return FileResponse(css_path, media_type="text/css")
+
+
+@app.get("/script.js", include_in_schema=False)
+def serve_js() -> FileResponse:
+    """Serve frontend vanilla JS (works both under uvicorn and Vercel rewrites)."""
+    js_path = PUBLIC_DIR / "script.js"
+    if not js_path.exists():
+        raise HTTPException(status_code=404, detail="Script not found.")
+    return FileResponse(js_path, media_type="application/javascript")
+
+
 @app.get("/health")
 def health_check() -> dict:
     """Health check endpoint."""
@@ -129,6 +151,38 @@ def health_check() -> dict:
         "model_loaded": pipeline is not None,
         "best_model": metadata.get("best_model"),
         "sklearn_version": metadata.get("sklearn_version"),
+    }
+
+
+def _load_confusion_matrix() -> dict | None:
+    """Read saved confusion matrix CSV into a structured dict if available."""
+    if not CONFUSION_MATRIX_PATH.exists():
+        return None
+    with CONFUSION_MATRIX_PATH.open("r", encoding="utf-8", newline="") as f:
+        reader = list(csv.reader(f))
+    if len(reader) < 2:
+        return None
+    col_labels = reader[0][1:]
+    row_labels = [row[0] for row in reader[1:]]
+    matrix = [[int(val) for val in row[1:]] for row in reader[1:]]
+    return {"labels": col_labels, "row_labels": row_labels, "matrix": matrix}
+
+
+@app.get("/metrics")
+def get_metrics() -> dict:
+    """Return read-only saved CV results, held-out test metrics, and confusion matrix."""
+    return {
+        "best_model": metadata.get("best_model"),
+        "best_params": metadata.get("best_params", {}),
+        "sample_size": metadata.get("sample_size"),
+        "random_state": metadata.get("random_state"),
+        "sklearn_version": metadata.get("sklearn_version"),
+        "model_size_mb": metadata.get("model_size_mb"),
+        "class_labels": metadata.get("class_labels", ["Low", "Medium", "High"]),
+        "tier_cutoffs": metadata.get("tier_cutoffs", {}),
+        "cv_results": metadata.get("cv_results", []),
+        "test_metrics": metadata.get("test_metrics", {}),
+        "confusion_matrix": _load_confusion_matrix(),
     }
 
 

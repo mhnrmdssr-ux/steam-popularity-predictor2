@@ -115,21 +115,21 @@
       "cv_macro_f1_mean": 0.6148,
       "cv_macro_f1_std": 0.0103,
       "cv_macro_f1_formatted": "0.6148 +/- 0.0103",
-      "search_time_sec": 184.65
+      "search_time_sec": 229.18
     },
     {
       "model": "LogisticRegression",
       "cv_macro_f1_mean": 0.6028,
       "cv_macro_f1_std": 0.0362,
       "cv_macro_f1_formatted": "0.6028 +/- 0.0362",
-      "search_time_sec": 65.09
+      "search_time_sec": 55.66
     },
     {
       "model": "RandomForestClassifier",
       "cv_macro_f1_mean": 0.6015,
       "cv_macro_f1_std": 0.0386,
       "cv_macro_f1_formatted": "0.6015 +/- 0.0386",
-      "search_time_sec": 115.36
+      "search_time_sec": 117.23
     }
   ],
   "test_metrics": {

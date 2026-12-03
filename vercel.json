@@ -1,7 +1,7 @@
 {
     "functions": {
         "api/index.py": {
-            "includeFiles": "{models,src,public}/**"
+            "includeFiles": "{models,src,public,reports}/**"
         }
     },
     "rewrites": [
