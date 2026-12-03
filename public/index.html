@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Steam Game Popularity Predictor</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-alt: #273449;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-hover: #0ea5e9;
+      --low: #f59e0b;
+      --medium: #3b82f6;
+      --high: #10b981;
+      --danger: #ef4444;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: radial-gradient(circle at top, #172554 0%, var(--bg) 55%);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.5;
+      padding: 2rem 1rem 4rem;
+    }
+
+    .container {
+      max-width: 1080px;
+      margin: 0 auto;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 2rem;
+    }
+
+    .badge {
+      display: inline-block;
+      background: rgba(56, 189, 248, 0.14);
+      color: var(--accent);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: 999px;
+      padding: 0.25rem 0.85rem;
+      font-size: 0.78rem;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      margin-bottom: 0.75rem;
+    }
+
+    h1 {
+      font-size: clamp(1.75rem, 3.2vw, 2.5rem);
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      margin-bottom: 0.5rem;
+    }
+
+    .subtitle {
+      color: var(--muted);
+      max-width: 680px;
+      margin: 0 auto;
+      font-size: 0.96rem;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1.35fr 0.9fr;
+      gap: 1.5rem;
+      align-items: start;
+    }
+
+    @media (max-width: 860px) {
+      .grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .card {
+      background: rgba(30, 41, 59, 0.92);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 1.5rem;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
+      backdrop-filter: blur(8px);
+    }
+
+    .card h2 {
+      font-size: 1.1rem;
+      font-weight: 700;
+      margin-bottom: 1rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .presets {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-bottom: 1.25rem;
+    }
+
+    .preset-btn {
+      background: var(--surface-alt);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.38rem 0.7rem;
+      font-size: 0.78rem;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .preset-btn:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .form-row {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1rem;
+      margin-bottom: 1rem;
+    }
+
+    @media (max-width: 560px) {
+      .form-row {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .field {
+      margin-bottom: 1rem;
+    }
+
+    label.field-label {
+      display: block;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: #cbd5e1;
+      margin-bottom: 0.4rem;
+    }
+
+    .hint {
+      font-size: 0.75rem;
+      color: var(--muted);
+      font-weight: 400;
+    }
+
+    input[type="number"],
+    input[type="text"],
+    select {
+      width: 100%;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0.6rem 0.75rem;
+      font-size: 0.92rem;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+
+    input:focus,
+    select:focus {
+      border-color: var(--accent);
+    }
+
+    .chip-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.45rem;
+    }
+
+    .chip {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+    }
+
+    .chip input {
+      position: absolute;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .chip span {
+      display: inline-block;
+      padding: 0.35rem 0.72rem;
+      border-radius: 999px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: #cbd5e1;
+      font-size: 0.8rem;
+      cursor: pointer;
+      user-select: none;
+      transition: all 0.15s ease;
+    }
+
+    .chip input:checked + span {
+      background: rgba(56, 189, 248, 0.18);
+      border-color: var(--accent);
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .submit-btn {
+      width: 100%;
+      background: linear-gradient(135deg, var(--accent) 0%, #2563eb 100%);
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      padding: 0.85rem 1.25rem;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.1s ease, opacity 0.15s ease;
+      margin-top: 0.5rem;
+    }
+
+    .submit-btn:hover {
+      opacity: 0.94;
+    }
+
+    .submit-btn:active {
+      transform: scale(0.99);
+    }
+
+    .submit-btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .error-box {
+      display: none;
+      background: rgba(239, 68, 68, 0.12);
+      border: 1px solid rgba(239, 68, 68, 0.5);
+      color: #fecaca;
+      border-radius: 10px;
+      padding: 0.75rem 1rem;
+      font-size: 0.86rem;
+      margin-bottom: 1rem;
+    }
+
+    .result-placeholder {
+      text-align: center;
+      padding: 2rem 1rem;
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+
+    .tier-banner {
+      display: none;
+      text-align: center;
+      padding: 1.25rem;
+      border-radius: 12px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      margin-bottom: 1.25rem;
+    }
+
+    .tier-label-small {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+    }
+
+    .tier-value {
+      font-size: 2rem;
+      font-weight: 800;
+      margin: 0.25rem 0;
+    }
+
+    .tier-Low { color: var(--low); }
+    .tier-Medium { color: var(--medium); }
+    .tier-High { color: var(--high); }
+
+    .prob-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.85rem;
+      margin-bottom: 1.5rem;
+    }
+
+    .prob-item-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.88rem;
+      font-weight: 600;
+      margin-bottom: 0.3rem;
+    }
+
+    .bar-track {
+      height: 12px;
+      border-radius: 999px;
+      background: var(--bg);
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+
+    .bar-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .bar-Low { background: linear-gradient(90deg, #d97706, var(--low)); }
+    .bar-Medium { background: linear-gradient(90deg, #2563eb, var(--medium)); }
+    .bar-High { background: linear-gradient(90deg, #059669, var(--high)); }
+
+    .meta-box {
+      border-top: 1px solid var(--border);
+      padding-top: 1rem;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    .meta-box ul {
+      list-style: none;
+      margin-top: 0.45rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.3rem;
+    }
+
+    .meta-box strong {
+      color: #e2e8f0;
+    }
+
+    footer {
+      text-align: center;
+      margin-top: 2.25rem;
+      color: var(--muted);
+      font-size: 0.8rem;
+    }
+
+    footer a {
+      color: var(--accent);
+      text-decoration: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <span class="badge">Programming for AI &bull; Project 2 &bull; UET Lahore</span>
+      <h1>Steam Game Popularity Predictor</h1>
+      <p class="subtitle">
+        Predicts a game's SteamSpy ownership tier (<strong>Low</strong>, <strong>Medium</strong>, or <strong>High</strong>)
+        using strictly <strong>pre-launch</strong> store metadata &mdash; zero post-launch ratings or playtime leakage.
+      </p>
+    </header>
+
+    <div class="grid">
+      <!-- Form Card -->
+      <section class="card">
+        <h2>
+          <span>Pre-Launch Game Metadata</span>
+          <span class="hint" id="model-tag">Loading model info...</span>
+        </h2>
+
+        <div class="presets">
+          <button type="button" class="preset-btn" onclick="applyPreset('indie')">Preset: Indie Single-player ($9.99)</button>
+          <button type="button" class="preset-btn" onclick="applyPreset('f2p')">Preset: Free-to-Play Co-op ($0)</button>
+          <button type="button" class="preset-btn" onclick="applyPreset('aaa')">Preset: Major Action RPG ($49.99)</button>
+        </div>
+
+        <div id="error-box" class="error-box"></div>
+
+        <form id="predict-form">
+          <div class="form-row">
+            <div>
+              <label class="field-label" for="price">Price (USD)</label>
+              <input id="price" name="price" type="number" min="0" max="5000" step="0.01" value="9.99" required />
+            </div>
+            <div>
+              <label class="field-label" for="achievements">Planned Achievements</label>
+              <input id="achievements" name="achievements" type="number" min="0" max="10000" step="1" value="20" required />
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div>
+              <label class="field-label" for="release_year">Release Year</label>
+              <input id="release_year" name="release_year" type="number" min="1990" max="2035" step="1" value="2018" required />
+            </div>
+            <div>
+              <label class="field-label" for="release_month">Release Month</label>
+              <select id="release_month" name="release_month">
+                <option value="1">1 - January</option>
+                <option value="2">2 - February</option>
+                <option value="3">3 - March</option>
+                <option value="4">4 - April</option>
+                <option value="5">5 - May</option>
+                <option value="6">6 - June</option>
+                <option value="7">7 - July</option>
+                <option value="8">8 - August</option>
+                <option value="9">9 - September</option>
+                <option value="10" selected>10 - October</option>
+                <option value="11">11 - November</option>
+                <option value="12">12 - December</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div>
+              <label class="field-label" for="required_age">Required Age</label>
+              <select id="required_age" name="required_age">
+                <option value="0" selected>0 (Everyone)</option>
+                <option value="3">3+</option>
+                <option value="7">7+</option>
+                <option value="12">12+</option>
+                <option value="16">16+</option>
+                <option value="18">18+ (Mature)</option>
+              </select>
+            </div>
+            <div>
+              <label class="field-label">Platforms &amp; Language</label>
+              <div class="chip-group">
+                <label class="chip"><input type="checkbox" id="plat-windows" checked /><span>Windows</span></label>
+                <label class="chip"><input type="checkbox" id="plat-mac" /><span>Mac</span></label>
+                <label class="chip"><input type="checkbox" id="plat-linux" /><span>Linux</span></label>
+                <label class="chip"><input type="checkbox" id="english" checked /><span>English</span></label>
+              </div>
+            </div>
+          </div>
+
+          <div class="field">
+            <label class="field-label">Genres <span class="hint">(multi-select)</span></label>
+            <div id="genres-container" class="chip-group"></div>
+          </div>
+
+          <div class="field">
+            <label class="field-label" for="custom-genres">Extra / Unseen Genres <span class="hint">(optional, comma-separated)</span></label>
+            <input id="custom-genres" type="text" placeholder="e.g. Cozy Roguelike" />
+          </div>
+
+          <div class="field">
+            <label class="field-label">Store Categories <span class="hint">(top training categories)</span></label>
+            <div id="categories-container" class="chip-group"></div>
+          </div>
+
+          <button id="submit-btn" type="submit" class="submit-btn">Predict Popularity Tier</button>
+        </form>
+      </section>
+
+      <!-- Results Card -->
+      <aside class="card">
+        <h2>Prediction Output</h2>
+
+        <div id="result-placeholder" class="result-placeholder">
+          Configure the game's pre-launch attributes and click <strong>Predict Popularity Tier</strong> to view class probabilities.
+        </div>
+
+        <div id="tier-banner" class="tier-banner">
+          <div class="tier-label-small">Predicted Popularity Tier</div>
+          <div id="tier-value" class="tier-value">-</div>
+          <div id="tier-desc" class="hint"></div>
+        </div>
+
+        <div id="prob-list" class="prob-list" style="display: none;">
+          <div>
+            <div class="prob-item-head"><span>Low (0 &ndash; 20k)</span><span id="prob-Low-text">0%</span></div>
+            <div class="bar-track"><div id="bar-Low" class="bar-fill bar-Low"></div></div>
+          </div>
+          <div>
+            <div class="prob-item-head"><span>Medium (20k &ndash; 100k)</span><span id="prob-Medium-text">0%</span></div>
+            <div class="bar-track"><div id="bar-Medium" class="bar-fill bar-Medium"></div></div>
+          </div>
+          <div>
+            <div class="prob-item-head"><span>High (100k+)</span><span id="prob-High-text">0%</span></div>
+            <div class="bar-track"><div id="bar-High" class="bar-fill bar-High"></div></div>
+          </div>
+        </div>
+
+        <div class="meta-box">
+          <strong>Tier Definitions (SteamSpy Owners):</strong>
+          <ul id="tier-cutoffs-list"></ul>
+          <p style="margin-top: 0.75rem;" id="model-metrics-summary"></p>
+        </div>
+      </aside>
+    </div>
+
+    <footer>
+      API Docs: <a href="/docs" target="_blank">/docs</a> &bull;
+      Health: <a href="/health" target="_blank">/health</a> &bull;
+      Metadata: <a href="/meta" target="_blank">/meta</a>
+    </footer>
+  </div>
+
+  <script>
+    let metaCache = null;
+
+    async function loadMeta() {
+      try {
+        const res = await fetch("/meta");
+        if (!res.ok) throw new Error("Failed to load /meta");
+        metaCache = await res.json();
+
+        const genresEl = document.getElementById("genres-container");
+        genresEl.innerHTML = "";
+        (metaCache.genres || []).forEach((g) => {
+          const checked = g === "Indie" || g === "Action" ? "checked" : "";
+          genresEl.insertAdjacentHTML(
+            "beforeend",
+            `<label class="chip"><input type="checkbox" name="genre" value="${g}" ${checked} /><span>${g}</span></label>`
+          );
+        });
+
+        const catsEl = document.getElementById("categories-container");
+        catsEl.innerHTML = "";
+        (metaCache.categories || []).forEach((c) => {
+          const checked = c === "Single-player" || c === "Steam Achievements" ? "checked" : "";
+          catsEl.insertAdjacentHTML(
+            "beforeend",
+            `<label class="chip"><input type="checkbox" name="category" value="${c}" ${checked} /><span>${c}</span></label>`
+          );
+        });
+
+        const cutoffsList = document.getElementById("tier-cutoffs-list");
+        cutoffsList.innerHTML = "";
+        Object.entries(metaCache.tier_cutoffs || {}).forEach(([tier, desc]) => {
+          cutoffsList.insertAdjacentHTML("beforeend", `<li><strong>${tier}:</strong> ${desc}</li>`);
+        });
+
+        document.getElementById("model-tag").textContent = metaCache.best_model
+          ? `Model: ${metaCache.best_model}`
+          : "Model ready";
+
+        if (metaCache.test_metrics && metaCache.test_metrics.macro_f1 !== undefined) {
+          document.getElementById("model-metrics-summary").innerHTML =
+            `<strong>Held-out Test:</strong> Macro-F1 = ${(metaCache.test_metrics.macro_f1 * 100).toFixed(1)}%, ` +
+            `Accuracy = ${(metaCache.test_metrics.accuracy * 100).toFixed(1)}%`;
+        }
+      } catch (err) {
+        showError("Could not load model metadata from /meta: " + err.message);
+      }
+    }
+
+    function setCheckedValues(name, values) {
+      const set = new Set(values);
+      document.querySelectorAll(`input[name="${name}"]`).forEach((el) => {
+        el.checked = set.has(el.value);
+      });
+    }
+
+    function applyPreset(kind) {
+      if (kind === "indie") {
+        document.getElementById("price").value = 9.99;
+        document.getElementById("achievements").value = 15;
+        document.getElementById("release_year").value = 2018;
+        document.getElementById("release_month").value = 8;
+        document.getElementById("required_age").value = 0;
+        document.getElementById("plat-windows").checked = true;
+        document.getElementById("plat-mac").checked = false;
+        document.getElementById("plat-linux").checked = false;
+        document.getElementById("english").checked = true;
+        setCheckedValues("genre", ["Indie", "Adventure"]);
+        setCheckedValues("category", ["Single-player"]);
+      } else if (kind === "f2p") {
+        document.getElementById("price").value = 0;
+        document.getElementById("achievements").value = 40;
+        document.getElementById("release_year").value = 2017;
+        document.getElementById("release_month").value = 5;
+        document.getElementById("required_age").value = 0;
+        document.getElementById("plat-windows").checked = true;
+        document.getElementById("plat-mac").checked = true;
+        document.getElementById("plat-linux").checked = true;
+        document.getElementById("english").checked = true;
+        setCheckedValues("genre", ["Action", "Free to Play", "Massively Multiplayer"]);
+        setCheckedValues("category", ["Multi-player", "Online Multi-Player", "Co-op", "Steam Achievements", "Steam Trading Cards"]);
+      } else if (kind === "aaa") {
+        document.getElementById("price").value = 49.99;
+        document.getElementById("achievements").value = 60;
+        document.getElementById("release_year").value = 2016;
+        document.getElementById("release_month").value = 11;
+        document.getElementById("required_age").value = 18;
+        document.getElementById("plat-windows").checked = true;
+        document.getElementById("plat-mac").checked = true;
+        document.getElementById("plat-linux").checked = false;
+        document.getElementById("english").checked = true;
+        setCheckedValues("genre", ["Action", "RPG", "Adventure"]);
+        setCheckedValues("category", ["Single-player", "Steam Achievements", "Steam Cloud", "Full controller support", "Steam Trading Cards"]);
+      }
+    }
+
+    function showError(msg) {
+      const box = document.getElementById("error-box");
+      box.textContent = msg;
+      box.style.display = "block";
+    }
+
+    function clearError() {
+      const box = document.getElementById("error-box");
+      box.style.display = "none";
+      box.textContent = "";
+    }
+
+    document.getElementById("predict-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      clearError();
+
+      const btn = document.getElementById("submit-btn");
+      btn.disabled = true;
+      btn.textContent = "Predicting...";
+
+      const selectedGenres = Array.from(document.querySelectorAll('input[name="genre"]:checked')).map((el) => el.value);
+      const customGenresRaw = document.getElementById("custom-genres").value;
+      if (customGenresRaw.trim()) {
+        customGenresRaw.split(",").forEach((g) => {
+          const clean = g.trim();
+          if (clean) selectedGenres.push(clean);
+        });
+      }
+
+      const selectedCategories = Array.from(document.querySelectorAll('input[name="category"]:checked')).map((el) => el.value);
+
+      const payload = {
+        price: parseFloat(document.getElementById("price").value),
+        genres: selectedGenres,
+        platforms: {
+          windows: document.getElementById("plat-windows").checked,
+          mac: document.getElementById("plat-mac").checked,
+          linux: document.getElementById("plat-linux").checked,
+        },
+        release_year: parseInt(document.getElementById("release_year").value, 10),
+        release_month: parseInt(document.getElementById("release_month").value, 10),
+        achievements: parseInt(document.getElementById("achievements").value, 10),
+        required_age: parseInt(document.getElementById("required_age").value, 10),
+        categories: selectedCategories,
+        english: document.getElementById("english").checked,
+      };
+
+      try {
+        const res = await fetch("/predict", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          const detail = Array.isArray(data.detail)
+            ? data.detail.map((d) => `${d.loc.join(".")}: ${d.msg}`).join("; ")
+            : data.detail || "Prediction request failed";
+          showError(detail);
+          return;
+        }
+
+        document.getElementById("result-placeholder").style.display = "none";
+        const banner = document.getElementById("tier-banner");
+        const tierVal = document.getElementById("tier-value");
+        const tierDesc = document.getElementById("tier-desc");
+
+        banner.style.display = "block";
+        tierVal.textContent = data.predicted_tier;
+        tierVal.className = `tier-value tier-${data.predicted_tier}`;
+        tierDesc.textContent = (metaCache && metaCache.tier_cutoffs && metaCache.tier_cutoffs[data.predicted_tier]) || "";
+
+        document.getElementById("prob-list").style.display = "flex";
+        ["Low", "Medium", "High"].forEach((tier) => {
+          const p = (data.probabilities[tier] || 0) * 100;
+          document.getElementById(`prob-${tier}-text`).textContent = `${p.toFixed(1)}%`;
+          document.getElementById(`bar-${tier}`).style.width = `${Math.min(100, Math.max(0, p))}%`;
+        });
+      } catch (err) {
+        showError("Network error calling /predict: " + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Predict Popularity Tier";
+      }
+    });
+
+    loadMeta();
+  </script>
+</body>
+</html>
