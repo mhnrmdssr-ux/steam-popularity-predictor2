@@ -167,14 +167,25 @@ pytest -v
 ```
 
 ### API Endpoints
-- `GET /` — Interactive single-page web form with probability bar chart (`public/index.html`)
+- `GET /` — Interactive gaming-analytics dashboard (`public/index.html`, `public/style.css`, `public/script.js`)
 - `GET /health` — Service and model status
 - `GET /meta` — Allowed genres, top categories, tier cut-offs, and test summary
+- `GET /metrics` — Read-only CV results, held-out test metrics, and confusion matrix data
 - `POST /predict` — Accepts pre-launch JSON payload and returns `{"predicted_tier": "...", "probabilities": {"Low": ..., "Medium": ..., "High": ...}}`
 
 ---
 
-## 8. Project-2 Checklist
+## 8. Frontend Dashboard
+
+Built with **plain HTML, CSS, and vanilla JavaScript** (zero frameworks, zero build step, zero external fonts/CDNs) so it runs offline and deploys cleanly on Vercel:
+
+- `public/index.html` — Semantic layout with sticky header, light/dark theme toggle, `Predict` / `How it works` / `Model performance` tabs, grouped input cards, and sticky live results panel.
+- `public/style.css` — CSS custom properties for Light and Dark gaming-analytics themes, accessible focus rings, `prefers-reduced-motion` support, responsive layout down to `360px`, and pure CSS confusion matrix heatmap.
+- `public/script.js` — Modular vanilla JS state & API client with `localStorage` theme persistence, 400ms debounced `/predict` + `AbortController` cancellation, synced price/achievements sliders, searchable genre/category chips, 3 presets + Reset, SVG semicircle confidence gauge, animated probability bars, What-If probability deltas, and clickable last-5 session history.
+
+---
+
+## 9. Project-2 Checklist
 
 | Requirement | Implementation |
 | --- | --- |
@@ -188,5 +199,5 @@ pytest -v
 | Select best by CV only; evaluate ONCE on held-out test + Dummy baseline | `src/train.py`, `src/evaluate.py` (`reports/test_metrics.json`, `reports/confusion_matrix.png`) |
 | Permutation importance on validation data (not test set) | `src/evaluate.py` (`reports/feature_importance.png`) |
 | Saved `.joblib` pipeline (0.575 MB) + `metadata.json` | `models/steam_pipeline.joblib`, `models/metadata.json` |
-| FastAPI `/predict` + `/meta` + `/health` + responsive HTML/JS UI (Vercel, no Docker) | `api/index.py`, `public/index.html`, `vercel.json`, `requirements.txt` |
-| `pytest` tests (valid, invalid 422, unseen genre, leakage check) | `tests/test_api.py` (9/9 passing) |
+| FastAPI `/predict` + `/meta` + `/metrics` + `/health` + responsive HTML/CSS/JS UI (Vercel, no Docker) | `api/index.py`, `public/`, `vercel.json`, `requirements.txt` |
+| `pytest` tests (valid, invalid 422, unseen genre, `/metrics`, static assets, leakage check) | `tests/test_api.py` (11/11 passing) |
