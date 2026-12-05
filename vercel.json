@@ -1,13 +1,13 @@
 {
     "functions": {
-        "api/index.py": {
+        "api/*.py": {
             "includeFiles": "{models,src,public,reports}/**"
         }
     },
     "rewrites": [
-        { "source": "/health", "destination": "/api/index" },
-        { "source": "/meta", "destination": "/api/index" },
-        { "source": "/metrics", "destination": "/api/index" },
-        { "source": "/predict", "destination": "/api/index" }
+        { "source": "/health", "destination": "/api/health" },
+        { "source": "/meta", "destination": "/api/meta" },
+        { "source": "/metrics", "destination": "/api/metrics" },
+        { "source": "/predict", "destination": "/api/predict" }
     ]
 }
