@@ -3,11 +3,5 @@
         "api/index.py": {
             "includeFiles": "{models,src,public,reports}/**"
         }
-    },
-    "rewrites": [
-        {
-            "source": "/(.*)",
-            "destination": "/api/index"
-        }
-    ]
+    }
 }
