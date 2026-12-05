@@ -3,5 +3,11 @@
         "api/index.py": {
             "includeFiles": "{models,src,public,reports}/**"
         }
-    }
+    },
+    "rewrites": [
+        { "source": "/health", "destination": "/api/index.py" },
+        { "source": "/meta", "destination": "/api/index.py" },
+        { "source": "/metrics", "destination": "/api/index.py" },
+        { "source": "/predict", "destination": "/api/index.py" }
+    ]
 }
