@@ -5,9 +5,9 @@
         }
     },
     "rewrites": [
-        { "source": "/health", "destination": "/api/index.py" },
-        { "source": "/meta", "destination": "/api/index.py" },
-        { "source": "/metrics", "destination": "/api/index.py" },
-        { "source": "/predict", "destination": "/api/index.py" }
+        { "source": "/health", "destination": "/api/index" },
+        { "source": "/meta", "destination": "/api/index" },
+        { "source": "/metrics", "destination": "/api/index" },
+        { "source": "/predict", "destination": "/api/index" }
     ]
 }
