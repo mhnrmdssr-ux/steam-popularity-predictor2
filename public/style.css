@@ -828,6 +828,10 @@ input[type="range"] {
   margin-bottom: 1rem;
 }
 
+.error-banner[hidden] {
+  display: none;
+}
+
 /* Results Card */
 .results-header {
   display: flex;
@@ -1121,6 +1125,10 @@ input[type="range"] {
   flex-direction: column;
   gap: 0.85rem;
   padding-block: 0.5rem;
+}
+
+.skeleton-wrap[hidden] {
+  display: none;
 }
 
 .skeleton {

@@ -98,6 +98,9 @@
     history: [], // In-memory session array (max 5 items)
     isLoading: false,
     hasLoadedOnce: false,
+    lastRequestFailed: false,
+    metaLoaded: false,
+    metricsLoaded: false,
     debounceTimer: null,
     abortController: null,
     animFrameId: null,
@@ -212,34 +215,118 @@
   /* ------------------------------------------------------------------------
      4. API Client
      ------------------------------------------------------------------------ */
+  async function parseResponseSafe(res) {
+    const rawText = await res.text();
+    if (!rawText) {
+      return { data: null, rawText: "" };
+    }
+    try {
+      return { data: JSON.parse(rawText), rawText };
+    } catch (_err) {
+      return { data: null, rawText };
+    }
+  }
+
+  function extractApiErrorMessage(res, data, rawText, endpoint) {
+    if (data && data.detail) {
+      if (Array.isArray(data.detail)) {
+        return data.detail
+          .map((d) => `${Array.isArray(d.loc) ? d.loc.join(".") : "input"}: ${d.msg}`)
+          .join("; ");
+      }
+      if (typeof data.detail === "string") {
+        return data.detail;
+      }
+    }
+    const statusText = res.statusText ? ` ${res.statusText}` : "";
+    if (rawText && !rawText.trim().startsWith("<")) {
+      return `${endpoint} failed (${res.status}${statusText}): ${rawText.trim().slice(0, 140)}`;
+    }
+    return `${endpoint} failed (${res.status}${statusText}).`;
+  }
+
+  function formatNetworkError(err, endpoint) {
+    if (window.location.protocol === "file:") {
+      return `Cannot reach ${endpoint} from a file:// URL. Run the FastAPI server and open http://127.0.0.1:8000/.`;
+    }
+    if (err instanceof TypeError) {
+      return `Unable to reach ${endpoint}. Ensure the FastAPI server is running at the same origin.`;
+    }
+    return err.message || `${endpoint} request failed.`;
+  }
+
+  function validatePredictResponse(data) {
+    if (!data || typeof data !== "object") {
+      throw new Error("Invalid JSON response received from /predict.");
+    }
+    if (!TIER_ORDER.includes(data.predicted_tier)) {
+      throw new Error(`Unexpected predicted_tier from /predict: ${String(data.predicted_tier)}`);
+    }
+    if (!data.probabilities || typeof data.probabilities !== "object") {
+      throw new Error("Missing probabilities object in /predict response.");
+    }
+    for (const tier of TIER_ORDER) {
+      const value = data.probabilities[tier];
+      if (typeof value !== "number" || !Number.isFinite(value) || value < 0 || value > 1) {
+        throw new Error(`Invalid probability value for ${tier} in /predict response.`);
+      }
+    }
+    return data;
+  }
+
   const api = {
     async fetchMeta() {
-      const res = await fetch("/meta");
-      if (!res.ok) throw new Error(`GET /meta failed (${res.status})`);
-      return res.json();
+      let res;
+      try {
+        res = await fetch("/meta");
+      } catch (err) {
+        throw new Error(formatNetworkError(err, "/meta"));
+      }
+      const { data, rawText } = await parseResponseSafe(res);
+      if (!res.ok) {
+        throw new Error(extractApiErrorMessage(res, data, rawText, "GET /meta"));
+      }
+      if (!data || typeof data !== "object") {
+        throw new Error("GET /meta returned an invalid non-JSON response.");
+      }
+      return data;
     },
 
     async fetchMetrics() {
-      const res = await fetch("/metrics");
-      if (!res.ok) throw new Error(`GET /metrics failed (${res.status})`);
-      return res.json();
+      let res;
+      try {
+        res = await fetch("/metrics");
+      } catch (err) {
+        throw new Error(formatNetworkError(err, "/metrics"));
+      }
+      const { data, rawText } = await parseResponseSafe(res);
+      if (!res.ok) {
+        throw new Error(extractApiErrorMessage(res, data, rawText, "GET /metrics"));
+      }
+      if (!data || typeof data !== "object") {
+        throw new Error("GET /metrics returned an invalid non-JSON response.");
+      }
+      return data;
     },
 
     async postPredict(payload, signal) {
-      const res = await fetch("/predict", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-        signal,
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        const msg = Array.isArray(data.detail)
-          ? data.detail.map((d) => `${d.loc.join(".")}: ${d.msg}`).join("; ")
-          : data.detail || `Request failed (${res.status})`;
-        throw new Error(msg);
+      let res;
+      try {
+        res = await fetch("/predict", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+          signal,
+        });
+      } catch (err) {
+        if (err.name === "AbortError") throw err;
+        throw new Error(formatNetworkError(err, "/predict"));
       }
-      return data;
+      const { data, rawText } = await parseResponseSafe(res);
+      if (!res.ok) {
+        throw new Error(extractApiErrorMessage(res, data, rawText, "POST /predict"));
+      }
+      return validatePredictResponse(data);
     },
   };
 
@@ -263,7 +350,6 @@
       el.yearError.hidden = false;
       valid = false;
     } else {
-      el.yearError.hidden = false;
       el.yearError.hidden = true;
     }
 
@@ -448,15 +534,29 @@
     state.isLoading = loading;
     el.predictNowBtn.disabled = loading;
     el.btnSpinner.hidden = !loading;
-    el.statusIndicator.textContent = loading ? "Updating prediction..." : "Live";
 
-    if (!state.hasLoadedOnce && loading) {
-      el.resultsSkeleton.hidden = false;
-      el.resultsContent.hidden = true;
+    if (loading) {
+      el.statusIndicator.textContent = "Updating prediction...";
+      if (!state.hasLoadedOnce || state.lastRequestFailed) {
+        el.resultsSkeleton.hidden = false;
+        el.resultsContent.hidden = true;
+      } else {
+        el.resultsSkeleton.hidden = true;
+        el.resultsContent.hidden = false;
+        el.resultsContent.classList.add("is-updating");
+      }
     } else {
       el.resultsSkeleton.hidden = true;
-      el.resultsContent.hidden = false;
-      el.resultsContent.classList.toggle("is-updating", loading);
+      el.resultsContent.classList.remove("is-updating");
+      if (state.lastRequestFailed) {
+        el.statusIndicator.textContent = "Error";
+        el.resultsContent.hidden = true;
+      } else if (state.currentResult) {
+        el.statusIndicator.textContent = "Live";
+        el.resultsContent.hidden = false;
+      } else {
+        el.statusIndicator.textContent = "Ready";
+      }
     }
   }
 
@@ -816,6 +916,7 @@
       const result = await api.postPredict(payload, controller.signal);
       if (controller.signal.aborted) return;
 
+      state.lastRequestFailed = false;
       if (state.currentResult) {
         state.previousResult = state.currentResult;
       }
@@ -824,6 +925,9 @@
       renderPredictionResult(result);
     } catch (err) {
       if (err.name === "AbortError") return;
+      state.lastRequestFailed = true;
+      el.resultsSkeleton.hidden = true;
+      el.resultsContent.hidden = true;
       showApiError(err.message || "Prediction request failed.");
     } finally {
       if (state.abortController === controller) {
@@ -1027,7 +1131,13 @@
 
     // Manual Predict & Retry buttons
     el.predictNowBtn.addEventListener("click", () => schedulePredict(true));
-    el.retryBtn.addEventListener("click", () => schedulePredict(true));
+    el.retryBtn.addEventListener("click", async () => {
+      if (!state.metaLoaded || !state.metricsLoaded) {
+        await loadDashboardData();
+      } else {
+        schedulePredict(true);
+      }
+    });
 
     // Session History restore
     el.historyList.addEventListener("click", (e) => {
@@ -1042,23 +1152,37 @@
     });
   }
 
+  async function loadDashboardData() {
+    clearApiError();
+    state.lastRequestFailed = false;
+    setLoadingState(true);
+
+    try {
+      const [metaData, metricsData] = await Promise.all([
+        state.metaLoaded ? Promise.resolve(state.meta) : api.fetchMeta(),
+        state.metricsLoaded ? Promise.resolve(state.metrics) : api.fetchMetrics(),
+      ]);
+      state.meta = metaData;
+      state.metrics = metricsData;
+      state.metaLoaded = true;
+      state.metricsLoaded = true;
+      renderAllInputs();
+      renderPerformanceTab(metricsData);
+      await executePrediction();
+    } catch (err) {
+      state.lastRequestFailed = true;
+      renderAllInputs();
+      setLoadingState(false);
+      showApiError(`Failed to initialize dashboard: ${err.message}`);
+    }
+  }
+
   async function init() {
     initTheme();
     renderTabs();
     renderMonthPicker();
     wireEvents();
-
-    try {
-      const [metaData, metricsData] = await Promise.all([api.fetchMeta(), api.fetchMetrics()]);
-      state.meta = metaData;
-      state.metrics = metricsData;
-      renderAllInputs();
-      renderPerformanceTab(metricsData);
-      await executePrediction();
-    } catch (err) {
-      renderAllInputs();
-      showApiError(`Failed to initialize dashboard: ${err.message}`);
-    }
+    await loadDashboardData();
   }
 
   init();
