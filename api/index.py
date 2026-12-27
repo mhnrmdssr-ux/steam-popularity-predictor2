@@ -144,6 +144,7 @@ def serve_js() -> FileResponse:
 
 
 @app.get("/health")
+@app.get("/api/health")
 def health_check() -> dict:
     """Health check endpoint."""
     return {
@@ -169,6 +170,7 @@ def _load_confusion_matrix() -> dict | None:
 
 
 @app.get("/metrics")
+@app.get("/api/metrics")
 def get_metrics() -> dict:
     """Return read-only saved CV results, held-out test metrics, and confusion matrix."""
     return {
@@ -187,6 +189,7 @@ def get_metrics() -> dict:
 
 
 @app.get("/meta")
+@app.get("/api/meta")
 def get_metadata() -> dict:
     """Return allowed genres, categories, tier cut-offs, and test summary for UI rendering."""
     return {
@@ -201,6 +204,7 @@ def get_metadata() -> dict:
 
 
 @app.post("/predict", response_model=PredictResponse)
+@app.post("/api/predict", response_model=PredictResponse)
 def predict(request: PredictRequest) -> PredictResponse:
     """Predict popularity tier and calibrated/model probabilities for a game."""
     try:
