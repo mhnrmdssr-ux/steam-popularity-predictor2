@@ -19,6 +19,7 @@ import joblib
 import pandas as pd
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator
 
 # Ensure repo root is on sys.path so `src.features` resolves when unpickling on Vercel.
@@ -31,6 +32,7 @@ from src.features import RAW_PRELAUNCH_COLUMNS, assert_no_leakage  # noqa: E402
 MODELS_DIR = ROOT_DIR / "models"
 REPORTS_DIR = ROOT_DIR / "reports"
 PUBLIC_DIR = ROOT_DIR / "public"
+ASSETS_DIR = PUBLIC_DIR / "Assets"
 MODEL_PATH = MODELS_DIR / "steam_pipeline.joblib"
 METADATA_PATH = MODELS_DIR / "metadata.json"
 CONFUSION_MATRIX_PATH = REPORTS_DIR / "confusion_matrix.csv"
@@ -53,6 +55,9 @@ app = FastAPI(
     ),
     version="2.0.0",
 )
+
+if ASSETS_DIR.exists():
+    app.mount("/Assets", StaticFiles(directory=str(ASSETS_DIR)), name="assets")
 
 
 class PlatformsInput(BaseModel):
@@ -141,6 +146,24 @@ def serve_js() -> FileResponse:
     if not js_path.exists():
         raise HTTPException(status_code=404, detail="Script not found.")
     return FileResponse(js_path, media_type="application/javascript")
+
+
+@app.get("/favicon.ico", include_in_schema=False)
+def serve_favicon_ico() -> FileResponse:
+    """Serve Champagne & Graphite ICO favicon."""
+    ico_path = ASSETS_DIR / "favicon.ico"
+    if not ico_path.exists():
+        raise HTTPException(status_code=404, detail="Favicon not found.")
+    return FileResponse(ico_path, media_type="image/x-icon")
+
+
+@app.get("/favicon.png", include_in_schema=False)
+def serve_favicon_png() -> FileResponse:
+    """Serve Champagne & Graphite PNG favicon."""
+    png_path = ASSETS_DIR / "favicon.png"
+    if not png_path.exists():
+        raise HTTPException(status_code=404, detail="Favicon not found.")
+    return FileResponse(png_path, media_type="image/png")
 
 
 @app.get("/health")

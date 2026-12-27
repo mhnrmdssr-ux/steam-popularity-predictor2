@@ -31,6 +31,26 @@
   const DEBOUNCE_MS = 400;
   const MAX_HISTORY = 5;
   const THEME_KEY = "steam_predictor_theme";
+  const AUDIO_PREFS_KEY = "steam_predictor_audio";
+
+  const AUDIO_BASE_PATH = "/Assets/audio/";
+  const AUDIO_FILES = {
+    hover: "hover-soft-ceramic.wav",
+    click: "click-warm-tactile.wav",
+    tab: "tab-airy-chime.wav",
+    processing: "prediction-soft-whoosh.wav",
+    success: "success-warm-four-note.wav",
+    ambience: "background-luxury-piano-ambient.wav",
+  };
+  const SFX_BASE_GAINS = {
+    hover: 0.08,
+    click: 0.12,
+    tab: 0.12,
+    processing: 0.10,
+    success: 0.14,
+  };
+  const MAX_SFX_GAIN = 0.25;
+  const MAX_AMBIENCE_GAIN = 0.10; // Slider 0..100 maps to 0%..10% (default 50 -> 5%)
 
   const DEFAULT_INPUTS = {
     price: 9.99,
@@ -87,6 +107,7 @@
   const state = {
     theme: "dark",
     activeTab: "predict",
+    activePreset: null,
     meta: { genres: [], categories: [], tier_cutoffs: {} },
     metrics: null,
     inputs: cloneInputs(DEFAULT_INPUTS),
@@ -132,6 +153,19 @@
     html: document.documentElement,
     themeToggle: document.getElementById("theme-toggle"),
     themeLabel: document.getElementById("theme-label"),
+
+    // Sound Settings
+    soundControl: document.getElementById("sound-control"),
+    soundToggleBtn: document.getElementById("sound-toggle-btn"),
+    soundPopover: document.getElementById("sound-popover"),
+    soundBtnLabel: document.getElementById("sound-btn-label"),
+    sfxToggle: document.getElementById("sfx-toggle"),
+    sfxVolume: document.getElementById("sfx-volume"),
+    sfxVolumeVal: document.getElementById("sfx-volume-val"),
+    ambienceToggle: document.getElementById("ambience-toggle"),
+    ambienceVolume: document.getElementById("ambience-volume"),
+    ambienceVolumeVal: document.getElementById("ambience-volume-val"),
+    ambienceStatusSub: document.getElementById("ambience-status-sub"),
 
     tabButtons: document.querySelectorAll(".tab-btn"),
     tabPanels: {
@@ -209,8 +243,335 @@
     kpiSklearn: document.getElementById("kpi-sklearn"),
     cvTableBody: document.getElementById("cv-table-body"),
     perclassTableBody: document.getElementById("perclass-table-body"),
+    perclassChart: document.getElementById("perclass-chart"),
     cmContainer: document.getElementById("cm-container"),
   };
+
+  /* ------------------------------------------------------------------------
+     3b. Centralized Sound Manager (Local WAV Assets, No External Libraries)
+     ------------------------------------------------------------------------ */
+  const soundManager = (() => {
+    const prefs = {
+      sfxEnabled: false,
+      sfxVolume: 100,     // 0..100 scale applied to each SFX base gain
+      ambienceEnabled: false,
+      ambienceVolume: 50, // 0..100 scale mapped to 0..10% (50 => 5%)
+    };
+
+    const sfxPool = {};
+    let ambienceAudio = null;
+    let ambiencePendingGesture = false;
+    let lastPlayTime = {};
+    let lastHoverTarget = null;
+    const activeSfx = new Set();
+
+    const COOLDOWNS_MS = {
+      hover: 140,
+      click: 70,
+      tab: 120,
+      processing: 250,
+      success: 350,
+    };
+
+    function clamp(val, min, max) {
+      return Math.min(max, Math.max(min, val));
+    }
+
+    function loadPrefs() {
+      try {
+        const raw = localStorage.getItem(AUDIO_PREFS_KEY);
+        if (!raw) return;
+        const saved = JSON.parse(raw);
+        if (typeof saved.sfxEnabled === "boolean") prefs.sfxEnabled = saved.sfxEnabled;
+        if (typeof saved.sfxVolume === "number" && Number.isFinite(saved.sfxVolume)) {
+          prefs.sfxVolume = clamp(Math.round(saved.sfxVolume), 0, 100);
+        }
+        if (typeof saved.ambienceEnabled === "boolean") prefs.ambienceEnabled = saved.ambienceEnabled;
+        if (typeof saved.ambienceVolume === "number" && Number.isFinite(saved.ambienceVolume)) {
+          prefs.ambienceVolume = clamp(Math.round(saved.ambienceVolume), 0, 100);
+        }
+      } catch (_err) {
+        // Ignore corrupt or blocked localStorage
+      }
+    }
+
+    function savePrefs() {
+      try {
+        localStorage.setItem(AUDIO_PREFS_KEY, JSON.stringify(prefs));
+      } catch (_err) {
+        // Ignore storage errors
+      }
+    }
+
+    function getSfxAudio(key) {
+      if (sfxPool[key] !== undefined) return sfxPool[key];
+      const file = AUDIO_FILES[key];
+      if (!file || typeof Audio === "undefined") {
+        sfxPool[key] = null;
+        return null;
+      }
+      try {
+        const audio = new Audio(AUDIO_BASE_PATH + file);
+        audio.preload = "auto";
+        audio.addEventListener("ended", () => activeSfx.delete(audio));
+        audio.addEventListener("error", () => {
+          activeSfx.delete(audio);
+          sfxPool[key] = null;
+        });
+        sfxPool[key] = audio;
+        return audio;
+      } catch (_err) {
+        sfxPool[key] = null;
+        return null;
+      }
+    }
+
+    function getAmbienceAudio() {
+      if (ambienceAudio !== undefined && ambienceAudio !== null) return ambienceAudio;
+      if (typeof Audio === "undefined") return null;
+      try {
+        const audio = new Audio(AUDIO_BASE_PATH + AUDIO_FILES.ambience);
+        audio.loop = true;
+        audio.preload = "none";
+        audio.volume = computeAmbienceGain();
+        audio.addEventListener("error", () => {
+          if (el.ambienceStatusSub) {
+            el.ambienceStatusSub.textContent = "Ambience file unavailable";
+          }
+        });
+        ambienceAudio = audio;
+        return ambienceAudio;
+      } catch (_err) {
+        return null;
+      }
+    }
+
+    function computeSfxGain(key) {
+      const base = SFX_BASE_GAINS[key] ?? 0.1;
+      const raw = base * (prefs.sfxVolume / 100);
+      return clamp(raw, 0, MAX_SFX_GAIN);
+    }
+
+    function computeAmbienceGain() {
+      return clamp((prefs.ambienceVolume / 100) * MAX_AMBIENCE_GAIN, 0, MAX_AMBIENCE_GAIN);
+    }
+
+    function stopAllSfx() {
+      activeSfx.forEach((audio) => {
+        try {
+          audio.pause();
+          audio.currentTime = 0;
+        } catch (_err) {
+          // Ignore pause errors
+        }
+      });
+      activeSfx.clear();
+    }
+
+    function playSfx(key) {
+      if (!prefs.sfxEnabled || prefs.sfxVolume <= 0) return;
+      if (!(key in SFX_BASE_GAINS)) return;
+
+      const now = performance.now();
+      const minGap = COOLDOWNS_MS[key] ?? 80;
+      if (lastPlayTime[key] && now - lastPlayTime[key] < minGap) return;
+
+      const audio = getSfxAudio(key);
+      if (!audio) return;
+
+      lastPlayTime[key] = now;
+      try {
+        // Restart cleanly to prevent overlapping duplicate instances
+        audio.pause();
+        audio.currentTime = 0;
+        audio.volume = computeSfxGain(key);
+        activeSfx.add(audio);
+        const promise = audio.play();
+        if (promise && typeof promise.catch === "function") {
+          promise.catch(() => {
+            activeSfx.delete(audio);
+          });
+        }
+      } catch (_err) {
+        activeSfx.delete(audio);
+      }
+    }
+
+    function startAmbience() {
+      if (!prefs.ambienceEnabled) return;
+      const audio = getAmbienceAudio();
+      if (!audio) return;
+
+      audio.volume = computeAmbienceGain();
+      try {
+        const promise = audio.play();
+        if (promise && typeof promise.then === "function") {
+          promise
+            .then(() => {
+              ambiencePendingGesture = false;
+              syncUI();
+            })
+            .catch(() => {
+              // Browser autoplay policy blocked playback until next user gesture
+              ambiencePendingGesture = true;
+              syncUI();
+            });
+        }
+      } catch (_err) {
+        ambiencePendingGesture = true;
+        syncUI();
+      }
+    }
+
+    function stopAmbience() {
+      ambiencePendingGesture = false;
+      if (!ambienceAudio) return;
+      try {
+        ambienceAudio.pause();
+        ambienceAudio.currentTime = 0;
+      } catch (_err) {
+        // Ignore pause errors
+      }
+    }
+
+    function syncUI() {
+      const anyOn = prefs.sfxEnabled || prefs.ambienceEnabled;
+      if (el.soundToggleBtn) {
+        el.soundToggleBtn.classList.toggle("is-active", anyOn);
+      }
+      if (el.sfxToggle) {
+        el.sfxToggle.setAttribute("aria-checked", String(prefs.sfxEnabled));
+      }
+      if (el.sfxVolume) {
+        el.sfxVolume.value = String(prefs.sfxVolume);
+        updateSliderTrack(el.sfxVolume);
+      }
+      if (el.sfxVolumeVal) {
+        el.sfxVolumeVal.textContent = `${prefs.sfxVolume}%`;
+      }
+
+      if (el.ambienceToggle) {
+        el.ambienceToggle.setAttribute("aria-checked", String(prefs.ambienceEnabled));
+      }
+      if (el.ambienceVolume) {
+        el.ambienceVolume.value = String(prefs.ambienceVolume);
+        updateSliderTrack(el.ambienceVolume);
+      }
+      if (el.ambienceVolumeVal) {
+        el.ambienceVolumeVal.textContent = `${(computeAmbienceGain() * 100).toFixed(1).replace(/\.0$/, "")}%`;
+      }
+      if (el.ambienceStatusSub) {
+        if (prefs.ambienceEnabled && ambiencePendingGesture) {
+          el.ambienceStatusSub.textContent = "Click anywhere to resume";
+        } else if (prefs.ambienceEnabled) {
+          el.ambienceStatusSub.textContent = "Playing piano loop";
+        } else {
+          el.ambienceStatusSub.textContent = "Soft luxury piano loop";
+        }
+      }
+    }
+
+    function setSfxEnabled(enabled) {
+      prefs.sfxEnabled = Boolean(enabled);
+      if (!prefs.sfxEnabled) {
+        stopAllSfx();
+      } else {
+        // Preload lightweight UI sounds after explicit opt-in
+        Object.keys(SFX_BASE_GAINS).forEach((k) => getSfxAudio(k));
+        playSfx("click");
+      }
+      savePrefs();
+      syncUI();
+    }
+
+    function setSfxVolume(val) {
+      prefs.sfxVolume = clamp(Math.round(Number(val) || 0), 0, 100);
+      if (prefs.sfxVolume === 0) {
+        stopAllSfx();
+      } else {
+        activeSfx.forEach((audio) => {
+          const entry = Object.entries(sfxPool).find(([, a]) => a === audio);
+          if (entry) audio.volume = computeSfxGain(entry[0]);
+        });
+      }
+      savePrefs();
+      syncUI();
+    }
+
+    function setAmbienceEnabled(enabled) {
+      prefs.ambienceEnabled = Boolean(enabled);
+      if (prefs.ambienceEnabled) {
+        startAmbience();
+      } else {
+        stopAmbience();
+      }
+      savePrefs();
+      syncUI();
+    }
+
+    function setAmbienceVolume(val) {
+      prefs.ambienceVolume = clamp(Math.round(Number(val) || 0), 0, 100);
+      if (ambienceAudio) {
+        ambienceAudio.volume = computeAmbienceGain();
+      }
+      savePrefs();
+      syncUI();
+    }
+
+    function handleHover(target) {
+      if (!prefs.sfxEnabled || prefs.sfxVolume <= 0) return;
+      if (!target || target === lastHoverTarget || target.disabled) return;
+      lastHoverTarget = target;
+      playSfx("hover");
+    }
+
+    function clearHover(target) {
+      if (lastHoverTarget === target) {
+        lastHoverTarget = null;
+      }
+    }
+
+    function unlockAmbienceOnGesture(e) {
+      if (e && e.target && el.ambienceToggle && el.ambienceToggle.contains(e.target)) {
+        return;
+      }
+      if (prefs.ambienceEnabled && ambiencePendingGesture) {
+        startAmbience();
+      }
+    }
+
+    function init() {
+      loadPrefs();
+      if (prefs.ambienceEnabled) {
+        // Mark pending gesture rather than attempting autoplay before user interaction
+        ambiencePendingGesture = true;
+      }
+      syncUI();
+      document.addEventListener("pointerdown", unlockAmbienceOnGesture, { passive: true });
+      document.addEventListener("keydown", unlockAmbienceOnGesture, { passive: true });
+    }
+
+    return {
+      init,
+      play: playSfx,
+      handleHover,
+      clearHover,
+      setSfxEnabled,
+      setSfxVolume,
+      setAmbienceEnabled,
+      setAmbienceVolume,
+      getPrefs: () => ({ ...prefs }),
+    };
+  })();
+
+  function updateSliderTrack(input) {
+    if (!input) return;
+    const min = parseFloat(input.min) || 0;
+    const max = parseFloat(input.max) || 100;
+    const val = parseFloat(input.value);
+    const pct = max > min ? Math.min(100, Math.max(0, ((val - min) / (max - min)) * 100)) : 0;
+    input.style.setProperty("--slider-pct", `${pct.toFixed(1)}%`);
+  }
 
   /* ------------------------------------------------------------------------
      4. API Client
@@ -452,6 +813,7 @@
 
     el.priceInput.value = String(inp.price);
     el.priceSlider.value = String(Math.min(100, Math.max(0, inp.price)));
+    updateSliderTrack(el.priceSlider);
     el.priceLiveLabel.textContent = isFree ? "Free ($0)" : `$${inp.price.toFixed(2)}`;
     el.f2pToggle.setAttribute("aria-pressed", String(isFree));
 
@@ -460,7 +822,13 @@
 
     el.achievementsInput.value = String(inp.achievements);
     el.achievementsSlider.value = String(Math.min(200, Math.max(0, inp.achievements)));
+    updateSliderTrack(el.achievementsSlider);
     el.achievementsLiveLabel.textContent = String(inp.achievements);
+
+    // Selected preset highlight
+    el.presetButtons.forEach((btn) => {
+      btn.classList.toggle("is-selected", btn.dataset.preset === state.activePreset);
+    });
 
     // Month pills
     el.monthPicker.querySelectorAll(".month-pill").forEach((pill) => {
@@ -799,8 +1167,120 @@
       el.perclassTableBody.appendChild(tr);
     });
 
-    // Confusion Matrix CSS Grid Heatmap
+    // Per-Class Metrics SVG Chart & Confusion Matrix CSS Grid Heatmap
+    renderPerClassChart(perClass);
     renderConfusionMatrix(metrics.confusion_matrix);
+  }
+
+  function renderPerClassChart(perClass) {
+    if (!el.perclassChart) return;
+    el.perclassChart.innerHTML = "";
+
+    const rows = TIER_ORDER.filter((t) => perClass && perClass[t]);
+    if (rows.length === 0) {
+      el.perclassChart.innerHTML = '<p class="empty-hint">Chart data unavailable.</p>';
+      return;
+    }
+
+    const svgNS = "http://www.w3.org/2000/svg";
+    const mk = (tag, attrs = {}) => {
+      const node = document.createElementNS(svgNS, tag);
+      Object.entries(attrs).forEach(([k, v]) => node.setAttribute(k, String(v)));
+      return node;
+    };
+
+    const W = 680;
+    const H = 230;
+    const padL = 46;
+    const padR = 24;
+    const padT = 22;
+    const padB = 40;
+    const plotW = W - padL - padR;
+    const plotH = H - padT - padB;
+
+    const svg = mk("svg", {
+      viewBox: `0 0 ${W} ${H}`,
+      class: "perf-chart-svg",
+      role: "img",
+      "aria-label": "Per-class F1, Precision, and Recall chart",
+    });
+
+    // Horizontal gridlines (0%, 25%, 50%, 75%, 100%)
+    [0, 25, 50, 75, 100].forEach((tick) => {
+      const y = padT + plotH - (tick / 100) * plotH;
+      svg.appendChild(mk("line", {
+        x1: padL,
+        x2: W - padR,
+        y1: y,
+        y2: y,
+        class: tick === 0 ? "chart-baseline" : "chart-gridline",
+      }));
+      const lbl = mk("text", {
+        x: padL - 10,
+        y: y + 4,
+        "text-anchor": "end",
+        class: "chart-axis-label",
+      });
+      lbl.textContent = `${tick}%`;
+      svg.appendChild(lbl);
+    });
+
+    const series = [
+      { key: "f1", label: "F1", cls: "chart-bar-primary" },
+      { key: "precision", label: "Precision", cls: "chart-bar-secondary" },
+      { key: "recall", label: "Recall", cls: "chart-bar-tertiary" },
+    ];
+
+    const groupW = plotW / rows.length;
+    const barW = 36;
+    const barGap = 10;
+    const clusterW = series.length * barW + (series.length - 1) * barGap;
+
+    rows.forEach((tier, gIdx) => {
+      const stats = perClass[tier];
+      const gx = padL + gIdx * groupW + (groupW - clusterW) / 2;
+
+      series.forEach((s, sIdx) => {
+        const valPct = Math.max(0, Math.min(100, (stats[s.key] || 0) * 100));
+        const bh = (valPct / 100) * plotH;
+        const bx = gx + sIdx * (barW + barGap);
+        const by = padT + plotH - bh;
+
+        const rect = mk("rect", {
+          x: bx,
+          y: by,
+          width: barW,
+          height: Math.max(2, bh),
+          rx: 4,
+          ry: 4,
+          class: s.cls,
+        });
+        const title = mk("title");
+        title.textContent = `${tier} ${s.label}: ${valPct.toFixed(1)}%`;
+        rect.appendChild(title);
+        svg.appendChild(rect);
+
+        const vText = mk("text", {
+          x: bx + barW / 2,
+          y: Math.max(12, by - 6),
+          "text-anchor": "middle",
+          class: "chart-val-label",
+        });
+        vText.textContent = `${valPct.toFixed(0)}%`;
+        svg.appendChild(vText);
+      });
+
+      const gLabel = mk("text", {
+        x: padL + gIdx * groupW + groupW / 2,
+        y: H - 14,
+        "text-anchor": "middle",
+        class: "chart-group-label",
+      });
+      gLabel.textContent = `${tier} Tier`;
+      svg.appendChild(gLabel);
+    });
+
+    el.perclassChart.appendChild(svg);
   }
 
   function renderConfusionMatrix(cm) {
@@ -840,7 +1320,7 @@
       const rowSum = row.reduce((acc, v) => acc + v, 0) || 1;
       row.forEach((count) => {
         const ratio = count / rowSum;
-        const alpha = (0.08 + ratio * 0.68).toFixed(2);
+        const alpha = (0.06 + ratio * 0.42).toFixed(2);
         const cell = document.createElement("div");
         cell.className = "cm-cell";
         cell.style.backgroundColor = `rgba(var(--heatmap-rgb), ${alpha})`;
@@ -886,17 +1366,18 @@
     }
 
     if (immediate) {
-      executePrediction();
+      executePrediction({ playAudio: true });
     } else {
       el.statusIndicator.textContent = "Pending...";
       state.debounceTimer = setTimeout(() => {
         state.debounceTimer = null;
-        executePrediction();
+        executePrediction({ playAudio: true });
       }, DEBOUNCE_MS);
     }
   }
 
-  async function executePrediction() {
+  async function executePrediction(options = {}) {
+    const { playAudio = false } = options;
     if (!validateInputs()) return;
 
     // Cancel any in-flight request so stale responses never overwrite newer ones
@@ -908,6 +1389,9 @@
 
     clearApiError();
     setLoadingState(true);
+    if (playAudio) {
+      soundManager.play("processing");
+    }
 
     const inputsSnapshot = cloneInputs(state.inputs);
     const payload = buildPredictPayload();
@@ -923,6 +1407,9 @@
       state.currentResult = result;
       pushToHistory(inputsSnapshot, result);
       renderPredictionResult(result);
+      if (playAudio) {
+        soundManager.play("success");
+      }
     } catch (err) {
       if (err.name === "AbortError") return;
       state.lastRequestFailed = true;
@@ -950,21 +1437,89 @@
         // Ignore storage errors in restricted contexts
       }
       renderTheme();
+      soundManager.play("click");
+    });
+
+    // Sound Settings Popover & Independent Controls
+    if (el.soundToggleBtn && el.soundPopover) {
+      el.soundToggleBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const willOpen = el.soundPopover.hidden;
+        el.soundPopover.hidden = !willOpen;
+        el.soundToggleBtn.setAttribute("aria-expanded", String(willOpen));
+        soundManager.play("click");
+      });
+
+      document.addEventListener("click", (e) => {
+        if (!el.soundPopover.hidden && !el.soundControl.contains(e.target)) {
+          el.soundPopover.hidden = true;
+          el.soundToggleBtn.setAttribute("aria-expanded", "false");
+        }
+      });
+
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && !el.soundPopover.hidden) {
+          el.soundPopover.hidden = true;
+          el.soundToggleBtn.setAttribute("aria-expanded", "false");
+          el.soundToggleBtn.focus();
+        }
+      });
+    }
+
+    if (el.sfxToggle) {
+      el.sfxToggle.addEventListener("click", () => {
+        const next = el.sfxToggle.getAttribute("aria-checked") !== "true";
+        soundManager.setSfxEnabled(next);
+      });
+    }
+
+    if (el.sfxVolume) {
+      el.sfxVolume.addEventListener("input", () => {
+        soundManager.setSfxVolume(el.sfxVolume.value);
+      });
+    }
+
+    if (el.ambienceToggle) {
+      el.ambienceToggle.addEventListener("click", () => {
+        const next = el.ambienceToggle.getAttribute("aria-checked") !== "true";
+        soundManager.setAmbienceEnabled(next);
+        soundManager.play("click");
+      });
+    }
+
+    if (el.ambienceVolume) {
+      el.ambienceVolume.addEventListener("input", () => {
+        soundManager.setAmbienceVolume(el.ambienceVolume.value);
+      });
+    }
+
+    // Subtle soft ceramic hover tick on primary interactive elements (no repeated triggers)
+    const hoverTargets = document.querySelectorAll(
+      ".tab-btn, .btn-primary, .preset-btn, #reset-btn, .theme-toggle, .sound-toggle-btn, .icon-chip"
+    );
+    hoverTargets.forEach((node) => {
+      node.addEventListener("pointerenter", () => soundManager.handleHover(node));
+      node.addEventListener("pointerleave", () => soundManager.clearHover(node));
     });
 
     // Tab switching
     el.tabButtons.forEach((btn) => {
       btn.addEventListener("click", () => {
-        state.activeTab = btn.dataset.tab;
+        const nextTab = btn.dataset.tab;
+        if (nextTab === state.activeTab) return;
+        state.activeTab = nextTab;
         renderTabs();
+        soundManager.play("tab");
       });
     });
 
     // Presets & Reset
     el.presetButtons.forEach((btn) => {
       btn.addEventListener("click", () => {
-        const preset = PRESETS[btn.dataset.preset];
+        const presetKey = btn.dataset.preset;
+        const preset = PRESETS[presetKey];
         if (!preset) return;
+        state.activePreset = presetKey;
         state.inputs = cloneInputs(preset);
         state.genreQuery = "";
         state.categoryQuery = "";
@@ -972,11 +1527,13 @@
         el.categoriesSearch.value = "";
         renderAllInputs();
         flashPresetCards();
+        soundManager.play("click");
         schedulePredict(true);
       });
     });
 
     el.resetBtn.addEventListener("click", () => {
+      state.activePreset = null;
       state.inputs = cloneInputs(DEFAULT_INPUTS);
       state.genreQuery = "";
       state.categoryQuery = "";
@@ -984,12 +1541,14 @@
       el.categoriesSearch.value = "";
       renderAllInputs();
       flashPresetCards();
+      soundManager.play("click");
       schedulePredict(true);
     });
 
     // Price slider & input sync + F2P toggle
     el.priceSlider.addEventListener("input", () => {
       const val = parseFloat(el.priceSlider.value);
+      state.activePreset = null;
       state.inputs.price = val;
       if (val > 0) state.inputs.lastPaidPrice = val;
       renderAllInputs();
@@ -998,15 +1557,19 @@
 
     el.priceInput.addEventListener("input", () => {
       const val = parseFloat(el.priceInput.value);
+      state.activePreset = null;
       state.inputs.price = Number.isNaN(val) ? -1 : val;
       if (!Number.isNaN(val) && val > 0) state.inputs.lastPaidPrice = val;
       el.priceSlider.value = String(Math.min(100, Math.max(0, Number.isNaN(val) ? 0 : val)));
+      updateSliderTrack(el.priceSlider);
       el.priceLiveLabel.textContent = val === 0 ? "Free ($0)" : Number.isNaN(val) ? "Invalid" : `$${val.toFixed(2)}`;
       el.f2pToggle.setAttribute("aria-pressed", String(val === 0));
+      el.presetButtons.forEach((b) => b.classList.remove("is-selected"));
       schedulePredict();
     });
 
     el.f2pToggle.addEventListener("click", () => {
+      state.activePreset = null;
       if (state.inputs.price === 0) {
         state.inputs.price = state.inputs.lastPaidPrice > 0 ? state.inputs.lastPaidPrice : 9.99;
       } else {
@@ -1014,25 +1577,32 @@
         state.inputs.price = 0;
       }
       renderAllInputs();
+      soundManager.play("click");
       schedulePredict();
     });
 
     // Release Year stepper
     el.yearDec.addEventListener("click", () => {
+      state.activePreset = null;
       state.inputs.release_year = Math.max(1990, (state.inputs.release_year || 2018) - 1);
       renderAllInputs();
+      soundManager.play("click");
       schedulePredict();
     });
 
     el.yearInc.addEventListener("click", () => {
+      state.activePreset = null;
       state.inputs.release_year = Math.min(2035, (state.inputs.release_year || 2018) + 1);
       renderAllInputs();
+      soundManager.play("click");
       schedulePredict();
     });
 
     el.yearInput.addEventListener("input", () => {
       const val = Number(el.yearInput.value);
+      state.activePreset = null;
       state.inputs.release_year = Number.isInteger(val) ? val : NaN;
+      el.presetButtons.forEach((b) => b.classList.remove("is-selected"));
       validateInputs();
       schedulePredict();
     });
@@ -1041,20 +1611,26 @@
     el.monthPicker.addEventListener("click", (e) => {
       const pill = e.target.closest(".month-pill");
       if (!pill) return;
+      state.activePreset = null;
       state.inputs.release_month = Number(pill.dataset.month);
       renderAllInputs();
+      soundManager.play("click");
       schedulePredict();
     });
 
     // Required age
     el.ageSelect.addEventListener("change", () => {
+      state.activePreset = null;
       state.inputs.required_age = Number(el.ageSelect.value);
+      el.presetButtons.forEach((b) => b.classList.remove("is-selected"));
+      soundManager.play("click");
       schedulePredict();
     });
 
     // Achievements slider & input sync
     el.achievementsSlider.addEventListener("input", () => {
       const val = parseInt(el.achievementsSlider.value, 10);
+      state.activePreset = null;
       state.inputs.achievements = val;
       renderAllInputs();
       schedulePredict();
@@ -1062,9 +1638,12 @@
 
     el.achievementsInput.addEventListener("input", () => {
       const val = Number(el.achievementsInput.value);
+      state.activePreset = null;
       state.inputs.achievements = Number.isInteger(val) ? val : NaN;
       el.achievementsSlider.value = String(Math.min(200, Math.max(0, Number.isNaN(val) ? 0 : val)));
+      updateSliderTrack(el.achievementsSlider);
       el.achievementsLiveLabel.textContent = Number.isNaN(val) ? "Invalid" : String(val);
+      el.presetButtons.forEach((b) => b.classList.remove("is-selected"));
       schedulePredict();
     });
 
@@ -1072,15 +1651,19 @@
     el.platformButtons.forEach((btn) => {
       btn.addEventListener("click", () => {
         const p = btn.dataset.platform;
+        state.activePreset = null;
         state.inputs.platforms[p] = !state.inputs.platforms[p];
         renderAllInputs();
+        soundManager.play("click");
         schedulePredict();
       });
     });
 
     el.englishChip.addEventListener("click", () => {
+      state.activePreset = null;
       state.inputs.english = !state.inputs.english;
       renderAllInputs();
+      soundManager.play("click");
       schedulePredict();
     });
 
@@ -1096,14 +1679,20 @@
     });
 
     el.genresClear.addEventListener("click", () => {
+      state.activePreset = null;
       state.inputs.genres = [];
+      el.presetButtons.forEach((b) => b.classList.remove("is-selected"));
       renderSelectableChips("genres");
+      soundManager.play("click");
       schedulePredict();
     });
 
     el.categoriesClear.addEventListener("click", () => {
+      state.activePreset = null;
       state.inputs.categories = [];
+      el.presetButtons.forEach((b) => b.classList.remove("is-selected"));
       renderSelectableChips("categories");
+      soundManager.play("click");
       schedulePredict();
     });
 
@@ -1111,10 +1700,13 @@
       const chip = e.target.closest(".select-chip");
       if (!chip) return;
       const val = chip.dataset.value;
+      state.activePreset = null;
       const idx = state.inputs.genres.indexOf(val);
       if (idx >= 0) state.inputs.genres.splice(idx, 1);
       else state.inputs.genres.push(val);
+      el.presetButtons.forEach((b) => b.classList.remove("is-selected"));
       renderSelectableChips("genres");
+      soundManager.play("click");
       schedulePredict();
     });
 
@@ -1122,16 +1714,20 @@
       const chip = e.target.closest(".select-chip");
       if (!chip) return;
       const val = chip.dataset.value;
+      state.activePreset = null;
       const idx = state.inputs.categories.indexOf(val);
       if (idx >= 0) state.inputs.categories.splice(idx, 1);
       else state.inputs.categories.push(val);
+      el.presetButtons.forEach((b) => b.classList.remove("is-selected"));
       renderSelectableChips("categories");
+      soundManager.play("click");
       schedulePredict();
     });
 
-    // Manual Predict & Retry buttons
+    // Manual Predict & Retry buttons (Predict plays processing whoosh via executePrediction)
     el.predictNowBtn.addEventListener("click", () => schedulePredict(true));
     el.retryBtn.addEventListener("click", async () => {
+      soundManager.play("click");
       if (!state.metaLoaded || !state.metricsLoaded) {
         await loadDashboardData();
       } else {
@@ -1145,9 +1741,11 @@
       if (!btn) return;
       const item = state.history[Number(btn.dataset.historyIndex)];
       if (!item) return;
+      state.activePreset = null;
       state.inputs = cloneInputs(item.inputs);
       renderAllInputs();
       flashPresetCards();
+      soundManager.play("click");
       schedulePredict(true);
     });
   }
@@ -1179,6 +1777,7 @@
 
   async function init() {
     initTheme();
+    soundManager.init();
     renderTabs();
     renderMonthPicker();
     wireEvents();

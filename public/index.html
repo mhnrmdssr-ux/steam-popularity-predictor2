@@ -4,7 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Steam Game Popularity Predictor</title>
-  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="icon" type="image/x-icon" href="/Assets/favicon.ico" />
+  <link rel="icon" type="image/png" sizes="48x48" href="/Assets/favicon-48x48.png" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/Assets/favicon-32x32.png" />
+  <link rel="icon" type="image/png" sizes="16x16" href="/Assets/favicon-16x16.png" />
+  <link rel="apple-touch-icon" sizes="512x512" href="/Assets/favicon.png" />
   <link rel="stylesheet" href="/style.css" />
 </head>
 <body>
@@ -13,13 +17,7 @@
     <div class="container header-inner">
       <div class="brand">
         <span class="brand-icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <line x1="6" y1="12" x2="10" y2="12"></line>
-            <line x1="8" y1="10" x2="8" y2="14"></line>
-            <line x1="15" y1="13" x2="15.01" y2="13"></line>
-            <line x1="18" y1="11" x2="18.01" y2="11"></line>
-            <rect x="2" y="6" width="20" height="12" rx="4"></rect>
-          </svg>
+          <img src="/Assets/favicon-48x48.png" alt="" width="34" height="34" class="brand-mark-img" />
         </span>
         <div class="brand-text">
           <h1>Steam Popularity Predictor</h1>
@@ -27,26 +25,123 @@
         </div>
       </div>
 
-      <button
-        id="theme-toggle"
-        type="button"
-        class="theme-toggle"
-        aria-label="Toggle color theme"
-        aria-pressed="true"
-      >
-        <span class="theme-icon theme-icon-sun" aria-hidden="true">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="12" cy="12" r="4"></circle>
-            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
-          </svg>
-        </span>
-        <span class="theme-icon theme-icon-moon" aria-hidden="true">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
-          </svg>
-        </span>
-        <span id="theme-label">Dark</span>
-      </button>
+      <div class="header-actions">
+        <!-- Sound Settings Control -->
+        <div class="sound-control" id="sound-control">
+          <button
+            id="sound-toggle-btn"
+            type="button"
+            class="header-pill-btn sound-toggle-btn"
+            aria-label="Open sound settings"
+            aria-expanded="false"
+            aria-controls="sound-popover"
+            title="Sound settings"
+          >
+            <span class="sound-icon sound-icon-on" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+                <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+              </svg>
+            </span>
+            <span class="sound-icon sound-icon-off" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                <line x1="23" y1="9" x2="17" y2="15"></line>
+                <line x1="17" y1="9" x2="23" y2="15"></line>
+              </svg>
+            </span>
+            <span class="header-btn-label" id="sound-btn-label">Sound</span>
+            <span class="sound-status-dot" id="sound-status-dot" aria-hidden="true"></span>
+          </button>
+
+          <div
+            id="sound-popover"
+            class="sound-popover"
+            role="dialog"
+            aria-label="Sound settings"
+            hidden
+          >
+            <div class="sound-popover-head">
+              <span>Audio Preferences</span>
+              <span class="sound-popover-note">Muted by default</span>
+            </div>
+
+            <!-- Control 1: Sound Effects -->
+            <div class="sound-group">
+              <div class="sound-group-row">
+                <div class="sound-group-info">
+                  <span class="sound-group-title">Sound Effects</span>
+                  <span class="sound-group-sub">Hover, clicks, tabs &amp; results</span>
+                </div>
+                <button
+                  id="sfx-toggle"
+                  type="button"
+                  class="switch-btn"
+                  role="switch"
+                  aria-checked="false"
+                  aria-label="Toggle sound effects"
+                >
+                  <span class="switch-thumb"></span>
+                </button>
+              </div>
+              <div class="sound-slider-row">
+                <label for="sfx-volume" class="sr-only">Sound effects volume</label>
+                <input id="sfx-volume" type="range" min="0" max="100" step="1" value="100" class="sound-slider" />
+                <span id="sfx-volume-val" class="sound-vol-val">100%</span>
+              </div>
+            </div>
+
+            <div class="sound-divider" aria-hidden="true"></div>
+
+            <!-- Control 2: Background Ambience -->
+            <div class="sound-group">
+              <div class="sound-group-row">
+                <div class="sound-group-info">
+                  <span class="sound-group-title">Background Ambience</span>
+                  <span class="sound-group-sub" id="ambience-status-sub">Soft luxury piano loop</span>
+                </div>
+                <button
+                  id="ambience-toggle"
+                  type="button"
+                  class="switch-btn"
+                  role="switch"
+                  aria-checked="false"
+                  aria-label="Toggle background ambience"
+                >
+                  <span class="switch-thumb"></span>
+                </button>
+              </div>
+              <div class="sound-slider-row">
+                <label for="ambience-volume" class="sr-only">Background ambience volume</label>
+                <input id="ambience-volume" type="range" min="0" max="100" step="1" value="50" class="sound-slider" />
+                <span id="ambience-volume-val" class="sound-vol-val">5%</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <button
+          id="theme-toggle"
+          type="button"
+          class="theme-toggle"
+          aria-label="Toggle color theme"
+          aria-pressed="true"
+        >
+          <span class="theme-icon theme-icon-sun" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="4"></circle>
+              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+            </svg>
+          </span>
+          <span class="theme-icon theme-icon-moon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+            </svg>
+          </span>
+          <span id="theme-label">Dark</span>
+        </button>
+      </div>
     </div>
   </header>
 
@@ -70,10 +165,10 @@
         Predict
       </button>
       <button id="tab-btn-how" class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="panel-how" data-tab="how">
-        How it works
+        How It Works
       </button>
       <button id="tab-btn-perf" class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="panel-perf" data-tab="perf">
-        Model performance
+        Model Performance
       </button>
     </nav>
 
@@ -363,31 +458,70 @@
 
         <div class="pipeline-flow" aria-label="Machine learning pipeline diagram">
           <div class="pipe-node">
-            <span class="pipe-step">1. Raw Input</span>
+            <div class="pipe-node-top">
+              <span class="pipe-step"><span class="step-num">01</span> Raw Input</span>
+              <svg class="pipe-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="4" width="18" height="16" rx="2"></rect>
+                <line x1="7" y1="9" x2="17" y2="9"></line>
+                <line x1="7" y1="13" x2="13" y2="13"></line>
+              </svg>
+            </div>
             <strong>8 Pre-Launch Fields</strong>
             <small>price, release_date, platforms, categories, genres, achievements, required_age, english</small>
           </div>
           <div class="pipe-arrow" aria-hidden="true">&rarr;</div>
           <div class="pipe-node">
-            <span class="pipe-step">2. Feature Builder</span>
+            <div class="pipe-node-top">
+              <span class="pipe-step"><span class="step-num">02</span> Feature Builder</span>
+              <svg class="pipe-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
+                <polyline points="2 17 12 22 22 17"></polyline>
+                <polyline points="2 12 12 17 22 12"></polyline>
+              </svg>
+            </div>
             <strong>PreLaunchFeatureBuilder</strong>
             <small>Extracts year/month, is_free, counts &amp; top-12 category flags from train fold</small>
           </div>
           <div class="pipe-arrow" aria-hidden="true">&rarr;</div>
           <div class="pipe-node">
-            <span class="pipe-step">3. ColumnTransformer</span>
+            <div class="pipe-node-top">
+              <span class="pipe-step"><span class="step-num">03</span> ColumnTransformer</span>
+              <svg class="pipe-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="4" y1="21" x2="4" y2="14"></line>
+                <line x1="4" y1="10" x2="4" y2="3"></line>
+                <line x1="12" y1="21" x2="12" y2="12"></line>
+                <line x1="12" y1="8" x2="12" y2="3"></line>
+                <line x1="20" y1="21" x2="20" y2="16"></line>
+                <line x1="20" y1="12" x2="20" y2="3"></line>
+                <line x1="1" y1="14" x2="7" y2="14"></line>
+                <line x1="9" y1="8" x2="15" y2="8"></line>
+                <line x1="17" y1="16" x2="23" y2="16"></line>
+              </svg>
+            </div>
             <strong>Unified Preprocessing</strong>
             <small>Numeric: Median + StandardScaler<br />Flags: Mode + OneHotEncoder<br />Genres: MultiLabelBinarizer (ignores unseen)</small>
           </div>
           <div class="pipe-arrow" aria-hidden="true">&rarr;</div>
           <div class="pipe-node pipe-node-accent">
-            <span class="pipe-step">4. Classifier</span>
+            <div class="pipe-node-top">
+              <span class="pipe-step"><span class="step-num">04</span> Classifier</span>
+              <svg class="pipe-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+              </svg>
+            </div>
             <strong>HistGradientBoosting</strong>
             <small>class_weight=&ldquo;balanced&rdquo;, tuned via 5-fold StratifiedKFold (Macro-F1)</small>
           </div>
           <div class="pipe-arrow" aria-hidden="true">&rarr;</div>
           <div class="pipe-node">
-            <span class="pipe-step">5. Output</span>
+            <div class="pipe-node-top">
+              <span class="pipe-step"><span class="step-num">05</span> Output</span>
+              <svg class="pipe-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M18 20V10"></path>
+                <path d="M12 20V4"></path>
+                <path d="M6 20v-6"></path>
+              </svg>
+            </div>
             <strong>Tier + Probabilities</strong>
             <small>Low / Medium / High owner tier probabilities</small>
           </div>
@@ -491,6 +625,21 @@
           <div id="cm-container" class="cm-wrapper">
             <p class="empty-hint">Loading confusion matrix...</p>
           </div>
+        </div>
+      </div>
+
+      <!-- Per-Class Metrics Comparison Chart (SVG) -->
+      <div class="card chart-card">
+        <div class="card-head">
+          <h2>Per-Class Test Metrics Chart</h2>
+          <span class="chart-legend" aria-label="Chart legend">
+            <span class="legend-item"><i class="legend-swatch swatch-primary"></i>F1-Score</span>
+            <span class="legend-item"><i class="legend-swatch swatch-secondary"></i>Precision</span>
+            <span class="legend-item"><i class="legend-swatch swatch-tertiary"></i>Recall</span>
+          </span>
+        </div>
+        <div id="perclass-chart" class="svg-chart-wrap" aria-label="Grouped bar chart of precision, recall, and F1-score by popularity tier">
+          <p class="empty-hint">Loading chart...</p>
         </div>
       </div>
 
